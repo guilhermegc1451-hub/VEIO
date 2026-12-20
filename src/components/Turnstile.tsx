@@ -2,7 +2,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 
 // "Não sou robô" da Cloudflare. A chave do site é pública; a chave secreta fica só no Supabase.
 const env = import.meta.env as Record<string, string | undefined>;
-export const TURNSTILE_SITEKEY = env.VITE_TURNSTILE_SITEKEY || '';
+export const TURNSTILE_SITEKEY = env.VITE_TURNSTILE_SITEKEY || '0x4AAAAAAG5RDOkT512Fc6yI';
 
 type Api = {
   render: (el: HTMLElement, o: Record<string, unknown>) => string;
