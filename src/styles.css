@@ -490,3 +490,4 @@ select.entrada { appearance: none; background-image: url("data:image/svg+xml,%3C
 .pix-cartao { display: grid; gap: 10px; justify-items: stretch; }
 .pix-qr { justify-self: center; width: 180px; height: 180px; border-radius: 12px; background: #fff; padding: 6px; }
 .pix-chave { overflow-wrap: anywhere; text-align: right; }
+.turnstile { min-height: 65px; display: flex; justify-content: center; }

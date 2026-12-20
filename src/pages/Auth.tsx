@@ -1,7 +1,8 @@
 import { LinksLegais } from './Legal';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent, useRef } from 'react';
 import { supabase, mensagemErro } from '../lib/supabase';
 import { RAMOS, type Ramo } from '../lib/ramos';
+import { TURNSTILE_SITEKEY, Turnstile, type TurnstileRef } from '../components/Turnstile';
 import { avaliarSenha, emailValido } from '../lib/formato';
 import { Botao, Campo, CampoSenha } from '../components/UI';
 import { IcAlerta, IcEmail, IcOk } from '../components/Icones';
@@ -16,6 +17,9 @@ export function Auth({ recuperacao, aoTrocarSenha }: { recuperacao?: boolean; ao
   const [senha2, setSenha2] = useState('');
   const [empresa, setEmpresa] = useState('');
   const [ramo, setRamo] = useState<Ramo | ''>('');
+  const [captcha, setCaptcha] = useState<string | null>(null);
+  const [erroRobo, setErroRobo] = useState(false);
+  const robo = useRef<TurnstileRef>(null);
   const [erros, setErros] = useState<Record<string, string>>({});
   const [erroGeral, setErroGeral] = useState('');
   const [okMsg, setOkMsg] = useState('');
@@ -52,10 +56,13 @@ export function Auth({ recuperacao, aoTrocarSenha }: { recuperacao?: boolean; ao
     if (Object.keys(er).length) return;
     if (espera > 0) return;
 
+    const comRobo = TURNSTILE_SITEKEY && modo !== 'nova-senha';
+    if (comRobo && !captcha) { setErroGeral(erroRobo ? 'Não foi possível carregar a verificação. Atualize a página.' : 'Aguarde a verificação “não sou robô” terminar.'); return; }
+    const captchaToken = comRobo ? captcha ?? undefined : undefined;
     setCarregando(true);
     try {
       if (modo === 'entrar') {
-        const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password: senha });
+        const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password: senha, options: { captchaToken } });
         if (error) {
           const n = falhas + 1;
           setFalhas(n);
@@ -66,12 +73,12 @@ export function Auth({ recuperacao, aoTrocarSenha }: { recuperacao?: boolean; ao
         const { data, error } = await supabase.auth.signUp({
           email: email.trim(),
           password: senha,
-          options: { data: { empresa: empresa.trim().slice(0, 120), ramo }, emailRedirectTo: location.origin },
+          options: { data: { empresa: empresa.trim().slice(0, 120), ramo }, emailRedirectTo: location.origin, captchaToken },
         });
         if (error) throw error;
         if (!data.session) trocar('confira-email');
       } else if (modo === 'esqueci') {
-        const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: location.origin });
+        const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: location.origin, captchaToken });
         if (error) throw error;
         // Mesma mensagem exista ou não a conta (não revela quais e-mails estão cadastrados).
         setOkMsg('Se este e-mail tiver conta, enviamos um link para criar uma nova senha. Abra o link neste mesmo celular.');
@@ -85,6 +92,7 @@ export function Auth({ recuperacao, aoTrocarSenha }: { recuperacao?: boolean; ao
       setErroGeral(mensagemErro(err));
     } finally {
       setCarregando(false);
+      if (comRobo) robo.current?.reset(); // cada verificação vale uma vez
     }
   }
 
@@ -162,6 +170,10 @@ export function Auth({ recuperacao, aoTrocarSenha }: { recuperacao?: boolean; ao
                 {erroGeral && <div className="alerta alerta-erro" role="alert"><IcAlerta /><span>{erroGeral}</span></div>}
                 {okMsg && <div className="alerta alerta-ok" role="status"><IcOk /><span>{okMsg}</span></div>}
                 {espera > 0 && <div className="alerta alerta-aviso" role="status"><IcAlerta /><span>Muitas tentativas. Tente de novo em {espera}s.</span></div>}
+
+                {TURNSTILE_SITEKEY && modo !== 'nova-senha' && (
+                  <Turnstile key={modo} ref={robo} acao={modo === 'criar' ? 'signup' : modo === 'esqueci' ? 'recuperar' : 'login'} onToken={setCaptcha} onErro={() => setErroRobo(true)} />
+                )}
 
                 <Botao type="submit" carregando={carregando} disabled={espera > 0} className="btn btn-primario btn-bloco">
                   {{ entrar: 'Entrar', criar: 'Criar conta grátis', esqueci: 'Enviar link', 'nova-senha': 'Salvar nova senha' }[modo]}
