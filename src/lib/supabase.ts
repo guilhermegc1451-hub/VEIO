@@ -23,7 +23,7 @@ export type Status = 'rascunho' | 'enviado' | 'aprovado' | 'producao' | 'instala
 
 export interface Empresa {
   id: string; nome: string; telefone: string | null; cidade: string | null; documento: string | null;
-  validade_dias: number; plano: 'teste' | 'gratis' | 'mensal' | 'vitalicio' | 'basico' | 'pro' | 'bloqueado'; teste_ate: string; plano_ate: string | null; ramo: string; link_avaliacao: string | null;
+  validade_dias: number; plano: 'teste' | 'gratis' | 'mensal' | 'vitalicio' | 'basico' | 'pro' | 'bloqueado'; teste_ate: string; plano_ate: string | null; ramo: string; link_avaliacao: string | null; chave_pix: string | null; tipo_pix: 'cpf' | 'cnpj' | 'celular' | 'email' | 'aleatoria' | null;
   logo_path: string | null; cond_pagamento: string | null; prazo_entrega: string | null; garantia: string | null;
 }
 export interface Pedra { id: string; empresa_id: string; nome: string; tipo: string; unidade: 'm2' | 'ml' | 'un'; preco_m2: number; ativo: boolean }
@@ -68,6 +68,7 @@ export function mensagemErro(e: unknown): string {
     [/ASSINATURA_ATIVA/, 'Cancele a assinatura Mensal antes de excluir a conta.'],
     [/CONFIRMACAO_INVALIDA/, 'Digite EXCLUIR para confirmar.'],
     [/LIMITE_GRATIS/, 'Você usou os 5 orçamentos grátis deste mês. Assine para continuar criando.'],
+    [/ASSINATURA_INVALIDA/, 'Não foi possível ler a assinatura. Limpe e assine de novo.'],
     [/MOTIVO_INVALIDO/, 'Escolha o que você quer negociar.'],
     [/MEDIDA_INVALIDA/, 'Confira as medidas das peças.'],
     [/PLANO_EXPIRADO/, 'Esta conta está bloqueada. Fale com o suporte do VEIO.'],

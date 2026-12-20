@@ -17,6 +17,7 @@ export function Ver({ id }: { id: string }) {
   const { empresa, pedras, servicos, atualizarUso } = useDados();
   const avisar = useAviso();
   const [orc, setOrc] = useState<Orcamento | null>(null);
+  const [assinatura, setAssinatura] = useState<string | null>(null);
   const [itens, setItens] = useState<Item[]>([]);
   const [pagamentos, setPagamentos] = useState<Pagamento[]>([]);
   const [ocupado, setOcupado] = useState<'' | 'pdf' | 'zap' | 'dup' | 'apagar' | 'pag' | 'foto'>('');
@@ -31,6 +32,7 @@ export function Ver({ id }: { id: string }) {
     ]);
     if (o.error || !o.data) { avisar('Orçamento não encontrado.', true); irPara('/orcamentos', true); return; }
     setOrc(o.data as Orcamento);
+    if ((o.data as Orcamento).aprovado_em) supabase.from('orcamentos').select('assinatura').eq('id', id).maybeSingle().then(({ data: a }) => setAssinatura((a as { assinatura: string | null } | null)?.assinatura ?? null));
     setItens((i.data ?? []) as Item[]);
     setPagamentos(((p.data ?? []) as Pagamento[]).map((x) => ({ ...x, valor: Number(x.valor) })));
   }, [id, avisar]);
@@ -57,7 +59,7 @@ export function Ver({ id }: { id: string }) {
     `Olá, ${o.cliente_nome}! Segue o orçamento nº ${o.numero} da ${empresa?.nome}.\n\nTotal: ${moeda(o.total)}\nVálido por ${o.validade_dias} dias.\n\nVeja os detalhes e aprove pelo link:\n${link}`;
 
   async function montarPdf() {
-    return gerarPdf({ empresa: empresa!, orcamento: orc!, itens, pedras, servicos, logoUrl: urlLogo(empresa!.logo_path), link });
+    return gerarPdf({ empresa: empresa!, orcamento: orc!, itens, pedras, servicos, logoUrl: urlLogo(empresa!.logo_path), link, assinatura });
   }
 
   async function enviarZap() {
@@ -149,7 +151,9 @@ export function Ver({ id }: { id: string }) {
         </div>
       )}
       {orc.aprovado_em ? (
-        <div className="alerta alerta-ok entrar" role="status" style={{ marginBottom: 12 }}><IcCheckCirc /><span><strong>{orc.aprovado_por}</strong> aprovou pelo link em {quando(orc.aprovado_em)}.</span></div>
+        <div className="alerta alerta-ok entrar" role="status" style={{ marginBottom: 12, flexWrap: 'wrap' }}><IcCheckCirc /><span><strong>{orc.aprovado_por}</strong> aprovou{assinatura ? ' e assinou' : ''} pelo link em {quando(orc.aprovado_em)}.</span>
+          {assinatura && <img className="assinatura-img" src={assinatura} alt={`Assinatura de ${orc.aprovado_por}`} />}
+        </div>
       ) : orc.visto_em ? (
         <div className="alerta alerta-info entrar" role="status" style={{ marginBottom: 12 }}><IcOlho /><span>O cliente abriu o orçamento em {quando(orc.visto_em)}. Bom momento para chamar no WhatsApp.</span></div>
       ) : null}

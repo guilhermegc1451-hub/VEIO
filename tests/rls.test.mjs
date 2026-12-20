@@ -16,7 +16,7 @@ await db.exec(`
   grant usage on schema public, auth to anon, authenticated;
   grant execute on function auth.uid() to anon, authenticated;
 `);
-for (const f of ['001_veio_schema.sql', '002_funcoes_privadas.sql', '003_ferramentas.sql', '005_planos.sql', '006_excluir_conta.sql', '007_reembolso.sql', '008_ramos.sql', '009_sugestoes.sql', '010_acompanhamento.sql', '011_negociar.sql', '012_webhook_produtos.sql'])
+for (const f of ['001_veio_schema.sql', '002_funcoes_privadas.sql', '003_ferramentas.sql', '005_planos.sql', '006_excluir_conta.sql', '007_reembolso.sql', '008_ramos.sql', '009_sugestoes.sql', '010_acompanhamento.sql', '011_negociar.sql', '012_webhook_produtos.sql', '013_assinatura_pix.sql'])
   await db.exec(readFileSync(new URL('../supabase/migrations/' + f, import.meta.url), 'utf8'));
 
 const A = '11111111-1111-1111-1111-111111111111';
@@ -234,6 +234,22 @@ ng = (await db.query('select negociar_em, negociar_motivo from orcamentos where 
 ok(ng.negociar_em === null && ng.negociar_motivo === null, 'Empresa marca a negociação como resolvida');
 await como(null, () => db.query("select aprovar_orcamento($1, 'Cliente U')", [tokU]));
 ok(await como(null, () => falha(() => db.query("select pedir_negociacao($1, 'valor')", [tokU]))), 'Depois de aprovado não dá para pedir negociação');
+
+// ===== 013: assinatura e Pix =====
+const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+const orcS = (await como(B, () => db.query('select salvar_orcamento($1::jsonb) as id', [JSON.stringify({ empresa_id: idB, cliente_nome: 'Cliente S', itens: [{ tipo: 'peca', descricao: 'Box', pedra_id: m2Id, comprimento_cm: 100, largura_cm: 100, quantidade: 1 }] })]))).rows[0].id;
+const tokS = (await db.query('select token_publico from orcamentos where id = $1', [orcS])).rows[0].token_publico;
+ok(await como(null, () => falha(() => db.query("select aprovar_orcamento($1, 'Cliente S', 'data:text/html;base64,PHNjcmlwdD4=')", [tokS]))), 'Assinatura que não é imagem PNG é recusada');
+ok(await como(null, () => falha(() => db.query("select aprovar_orcamento($1, 'Cliente S', $2)", [tokS, 'data:image/png;base64,' + 'A'.repeat(130000)]))), 'Assinatura grande demais é recusada');
+await como(null, () => db.query("select aprovar_orcamento($1, 'Cliente S', $2)", [tokS, PNG]));
+ok((await db.query('select assinatura from orcamentos where id = $1', [orcS])).rows[0].assinatura === PNG, 'Cliente aprova com assinatura');
+ok((await como(null, () => db.query('select orcamento_publico($1) j', [tokS]))).rows[0].j.assinado === true, 'Link mostra que foi assinado (sem expor a imagem)');
+await como(B, () => db.query(`update orcamentos set assinatura = null where id = $1`, [orcS]));
+ok((await db.query('select assinatura from orcamentos where id = $1', [orcS])).rows[0].assinatura === PNG, 'Empresa não consegue apagar nem trocar a assinatura');
+ok(await como(B, () => falha(() => db.query(`update empresas set chave_pix = 'x@y.com', tipo_pix = 'bitcoin' where id = $1`, [idB]))), 'Tipo de chave Pix inválido é recusado');
+ok(await como(B, () => falha(() => db.query(`update empresas set chave_pix = '<script>', tipo_pix = 'aleatoria' where id = $1`, [idB]))), 'Chave Pix com caracteres perigosos é recusada');
+ok(!(await erroDe(() => como(B, () => db.query(`update empresas set chave_pix = 'vendas@empresa.com', tipo_pix = 'email' where id = $1`, [idB])))), 'Empresa cadastra chave Pix');
+ok((await como(null, () => db.query('select orcamento_publico($1) j', [tokS]))).rows[0].j.empresa.chave_pix === 'vendas@empresa.com', 'Link do cliente mostra a chave Pix da empresa');
 
 // ===== 006: excluir conta =====
 ok(await como(null, () => falha(() => db.query("select excluir_minha_conta('EXCLUIR')"))), 'Visitante não exclui conta de ninguém');

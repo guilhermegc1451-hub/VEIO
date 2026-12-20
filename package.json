@@ -8,7 +8,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test:seguranca": "node tests/rls.test.mjs && node --experimental-strip-types --no-warnings tests/assinatura.test.mts && node --experimental-strip-types --no-warnings tests/assinatura-sdk.test.mts"
+    "test:seguranca": "node tests/rls.test.mjs && node --experimental-strip-types --no-warnings tests/assinatura.test.mts && node --experimental-strip-types --no-warnings tests/assinatura-sdk.test.mts && node --experimental-strip-types --no-warnings tests/pix.test.mts"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.2",

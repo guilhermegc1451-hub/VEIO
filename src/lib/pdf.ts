@@ -4,7 +4,7 @@ import { urlParaDataUrl } from './imagem';
 
 interface Dados {
   empresa: Empresa; orcamento: Orcamento; itens: Item[]; pedras: Pedra[]; servicos: Servico[];
-  logoUrl: string | null; link: string;
+  logoUrl: string | null; link: string; assinatura?: string | null;
 }
 type RGB = [number, number, number];
 const TINTA: RGB = [35, 36, 40];
@@ -15,7 +15,7 @@ const VEIO: RGB = [185, 164, 126];
 const sem2 = (t: string) => t.replace(/²/g, '2'); // fonte padrão do PDF não tem "²"
 
 /** PDF do orçamento gerado no próprio aparelho (sem servidor, sem custo). */
-export async function gerarPdf({ empresa, orcamento: o, itens, pedras, servicos, logoUrl, link }: Dados): Promise<File> {
+export async function gerarPdf({ empresa, orcamento: o, itens, pedras, servicos, logoUrl, link, assinatura }: Dados): Promise<File> {
   const [{ jsPDF }, QR, logo] = await Promise.all([
     import('jspdf'),
     import('qrcode'),
@@ -120,7 +120,8 @@ export async function gerarPdf({ empresa, orcamento: o, itens, pedras, servicos,
 
   // ---------- Condições ----------
   const cond = [
-    ['PAGAMENTO', o.cond_pagamento], ['PRAZO DE ENTREGA', o.prazo_entrega], ['GARANTIA', o.garantia],
+    ['PAGAMENTO', [o.cond_pagamento, empresa.chave_pix ? `Pix: ${empresa.chave_pix}` : null].filter(Boolean).join('\n') || null],
+    ['PRAZO DE ENTREGA', o.prazo_entrega], ['GARANTIA', o.garantia],
   ].filter(([, v]) => v) as [string, string][];
   if (cond.length) {
     const largura = (W - (cond.length - 1) * 4) / cond.length;
@@ -158,10 +159,17 @@ export async function gerarPdf({ empresa, orcamento: o, itens, pedras, servicos,
   doc.setDrawColor(...TINTA); doc.setLineWidth(0.3);
   [['Cliente', o.cliente_nome], [empresa.nome, 'Responsável']].forEach(([a, b], i) => {
     const x = sx + i * (sw + 6);
+    if (i === 0 && assinatura) {
+      try { doc.addImage(assinatura, 'PNG', x + 2, y + 2, sw - 4, 15); } catch { /* assinatura ilegível: fica só a linha */ }
+    }
     doc.line(x, y + 18, x + sw, y + 18);
     doc.setFontSize(8); doc.setTextColor(...TINTA); doc.text(doc.splitTextToSize(a, sw)[0], x, y + 22.5);
     doc.setTextColor(...CINZA); doc.text(doc.splitTextToSize(b, sw)[0], x, y + 26.5);
   });
+  if (o.aprovado_em) {
+    doc.setFontSize(7); doc.setTextColor(...CINZA);
+    doc.text(`Aprovado pelo link por ${o.aprovado_por ?? o.cliente_nome} em ${new Date(o.aprovado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}`, sx, y + 30.5);
+  }
 
   // ---------- Rodapé ----------
   const paginas = doc.getNumberOfPages();

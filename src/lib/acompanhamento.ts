@@ -1,5 +1,6 @@
 import { MOTIVOS_NEGOCIAR, linkPublico, type Empresa, type Orcamento } from './supabase';
 import { moeda } from './formato';
+import { pixCopiaECola } from './pix';
 
 export type TipoAcomp = 'retomar' | 'cobrar' | 'avaliar';
 export interface ItemAcomp { tipo: TipoAcomp; orc: Orcamento; saldo: number; contexto: string; ordem: number }
@@ -55,7 +56,10 @@ export function mensagemAcomp(it: ItemAcomp, empresa: Empresa) {
   }
   if (it.tipo === 'cobrar') {
     const cond = o.cond_pagamento ? `\nCombinado: ${o.cond_pagamento}` : '';
-    return `${oi} Passando para lembrar do valor de ${moeda(it.saldo)} do orçamento nº ${o.numero}.${cond}\n\nQualquer dúvida, é só chamar. Obrigado!`;
+    const pix = empresa.chave_pix && empresa.tipo_pix
+      ? `\n\nPix: ${empresa.chave_pix}\nPix copia e cola (já com o valor):\n${pixCopiaECola({ chave: empresa.chave_pix, tipo: empresa.tipo_pix, nome: empresa.nome, cidade: empresa.cidade, valor: it.saldo })}`
+      : '';
+    return `${oi} Passando para lembrar do valor de ${moeda(it.saldo)} do orçamento nº ${o.numero}.${cond}${pix}\n\nQualquer dúvida, é só chamar. Obrigado!`;
   }
   const aval = empresa.link_avaliacao ? ` Sua opinião ajuda muito a gente: se puder, deixa uma avaliação aqui:\n${empresa.link_avaliacao}\n\n` : ' ';
   return `${oi} Ficou tudo certo com o serviço?${aval}E se conhecer alguém precisando, pode indicar a gente. Obrigado pela confiança!`;

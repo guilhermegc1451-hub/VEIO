@@ -5,6 +5,7 @@ import { useDados } from '../lib/dados';
 import { LIMITE_GRATIS, STRIPE, mesAtual, situacao } from '../lib/planos';
 import { irPara } from '../lib/rota';
 import { RAMOS, type Ramo } from '../lib/ramos';
+import { TIPOS_PIX, normalizarChave, validarChave, type TipoPix } from '../lib/pix';
 import { useTema, type Tema } from '../lib/tema';
 import { prepararLogo } from '../lib/imagem';
 import { Botao, Campo, CampoSenha, Folha, useAviso } from '../components/UI';
@@ -27,6 +28,8 @@ export function Ajustes() {
   const [prazo, setPrazo] = useState(empresa?.prazo_entrega ?? '');
   const [garantia, setGarantia] = useState(empresa?.garantia ?? '');
   const [linkAval, setLinkAval] = useState(empresa?.link_avaliacao ?? '');
+  const [tipoPix, setTipoPix] = useState<TipoPix | ''>(empresa?.tipo_pix ?? '');
+  const [chavePix, setChavePix] = useState(empresa?.chave_pix ?? '');
   const [erros, setErros] = useState<Record<string, string>>({});
   const [salvando, setSalvando] = useState<'' | 'dados' | 'cond' | 'logo' | 'senha'>('');
   const [email, setEmail] = useState('');
@@ -60,11 +63,14 @@ export function Ajustes() {
     if (d && !(d.length === 11 || d.length === 14)) er.doc = 'CPF (11) ou CNPJ (14 números).';
     const v = Number(validade);
     if (!(v >= 1 && v <= 90)) er.validade = 'De 1 a 90 dias.';
+    const cp = chavePix.trim();
+    if (cp && !tipoPix) er.tipoPix = 'Escolha o tipo da chave.';
+    else if (cp && tipoPix) { const e = validarChave(tipoPix, cp); if (e) er.chavePix = e; }
     const la = linkAval.trim();
     if (la && !/^https:\/\/[^\s<>"]+$/.test(la)) er.linkAval = 'Cole o link completo, começando com https://';
     setErros(er);
     if (Object.keys(er).length) return;
-    await atualizar({ link_avaliacao: la || null, nome: nome.trim().slice(0, 120), telefone: soDigitos(tel) || null, cidade: cidade.trim().slice(0, 80) || null, documento: d || null, validade_dias: v, ramo }, 'dados', 'Dados salvos. Eles aparecem no PDF.');
+    await atualizar({ chave_pix: cp && tipoPix ? normalizarChave(tipoPix, cp) : null, tipo_pix: cp && tipoPix ? tipoPix : null, link_avaliacao: la || null, nome: nome.trim().slice(0, 120), telefone: soDigitos(tel) || null, cidade: cidade.trim().slice(0, 80) || null, documento: d || null, validade_dias: v, ramo }, 'dados', 'Dados salvos. Eles aparecem no PDF.');
   }
 
   async function enviarLogo(arquivo: File | undefined) {
@@ -188,6 +194,18 @@ export function Ajustes() {
             <Campo rotulo="Cidade" value={cidade} onChange={(e) => setCidade(e.target.value)} maxLength={80} autoComplete="address-level2" />
             <Campo rotulo="Validade padrão (dias)" inputMode="numeric" value={validade} onChange={(e) => setValidade(e.target.value.replace(/\D/g, ''))} erro={erros.validade} maxLength={2} />
           </div>
+          <div className="grade-2">
+            <div className="campo">
+              <label htmlFor="tipo-pix">Tipo da chave Pix</label>
+              <select id="tipo-pix" className="entrada" value={tipoPix} onChange={(e) => setTipoPix(e.target.value as TipoPix)} aria-invalid={erros.tipoPix ? true : undefined}>
+                <option value="">Sem Pix</option>
+                {(Object.keys(TIPOS_PIX) as TipoPix[]).map((t) => <option key={t} value={t}>{TIPOS_PIX[t]}</option>)}
+              </select>
+              {erros.tipoPix && <span className="erro" role="alert">{erros.tipoPix}</span>}
+            </div>
+            <Campo rotulo="Chave Pix" value={chavePix} onChange={(e) => setChavePix(e.target.value)} erro={erros.chavePix} maxLength={77} autoComplete="off" disabled={!tipoPix} />
+          </div>
+          <p className="sub" style={{ marginTop: -6, fontSize: '0.8125rem' }}>A chave vai na cobrança (Pix copia e cola com o valor que falta), no link do cliente depois da aprovação e no PDF.</p>
           <Campo rotulo="Link de avaliação do Google (opcional)" type="url" inputMode="url" value={linkAval} onChange={(e) => setLinkAval(e.target.value)} erro={erros.linkAval} maxLength={300} placeholder="https://g.page/r/…/review" ajuda="Vai junto na mensagem de pós-venda. No Perfil da Empresa no Google: “Pedir avaliações” → copiar link." />
           <Campo rotulo="CNPJ ou CPF (opcional)" inputMode="numeric" value={doc} onChange={(e) => setDoc(e.target.value)} erro={erros.doc} maxLength={18} />
           <Botao type="submit" carregando={salvando === 'dados'} className="btn btn-primario btn-bloco">Salvar dados</Botao>

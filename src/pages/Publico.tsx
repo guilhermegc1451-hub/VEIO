@@ -1,11 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import QRCode from 'qrcode';
+import { QuadroAssinatura } from '../components/Assinatura';
+import { pixCopiaECola, type TipoPix } from '../lib/pix';
 import { MOTIVOS_NEGOCIAR, mensagemErro, supabase, urlLogo } from '../lib/supabase';
 import { data, formatarTelefone, linkWhatsApp, moeda, numero, UNIDADE_CURTA } from '../lib/formato';
 import { iniciais } from '../lib/dados';
 import { Botao, Campo, Folha } from '../components/UI';
 import { Veios } from '../components/Veios';
 import { descreverMedida } from '../lib/ramos';
-import { IcAlerta, IcCheckCirc, IcEnviar } from '../components/Icones';
+import { IcAlerta, IcCheckCirc, IcCopiar, IcEnviar } from '../components/Icones';
 
 interface Publico {
   numero: number; cliente_nome: string; status: string; criado_em: string; validade_dias: number;
@@ -13,7 +16,8 @@ interface Publico {
   cond_pagamento: string | null; prazo_entrega: string | null; garantia: string | null;
   aprovado_em: string | null; aprovado_por: string | null; vencido: boolean;
   negociar_em: string | null; negociar_motivo: string | null;
-  empresa: { nome: string; telefone: string | null; cidade: string | null; logo_path: string | null };
+  assinado: boolean;
+  empresa: { nome: string; telefone: string | null; cidade: string | null; logo_path: string | null; chave_pix: string | null; tipo_pix: TipoPix | null };
   itens: { tipo: string; descricao: string; material: string | null; comprimento_cm: number | null; largura_cm: number | null; quantidade: number; area_m2: number; unidade: string | null; subtotal: number }[];
 }
 
@@ -28,18 +32,32 @@ export function Publico({ token }: { token: string }) {
   const [extra, setExtra] = useState('');
   const [erroNeg, setErroNeg] = useState('');
   const [avisado, setAvisado] = useState(false);
+  const [assinatura, setAssinatura] = useState<string | null>(null);
+  const aoAssinar = useCallback((png: string | null) => setAssinatura(png), []);
+  const [qrPix, setQrPix] = useState<string | null>(null);
+  const [copiado, setCopiado] = useState('');
 
   async function carregar() {
     const { data: d, error } = await supabase.rpc('orcamento_publico', { p_token: token });
     setO(error ? null : (d as Publico | null));
   }
   useEffect(() => { carregar(); document.title = 'Orçamento'; }, [token]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pix = o && o.aprovado_em && o.empresa.chave_pix && o.empresa.tipo_pix
+    ? pixCopiaECola({ chave: o.empresa.chave_pix, tipo: o.empresa.tipo_pix, nome: o.empresa.nome, cidade: o.empresa.cidade })
+    : null;
+  useEffect(() => {
+    if (!pix) { setQrPix(null); return; }
+    QRCode.toDataURL(pix, { margin: 1, width: 360, color: { dark: '#232428', light: '#ffffff' } }).then(setQrPix).catch(() => setQrPix(null));
+  }, [pix]);
+  async function copiar(texto: string, qual: string) {
+    try { await navigator.clipboard.writeText(texto); setCopiado(qual); setTimeout(() => setCopiado(''), 2500); } catch { setCopiado(''); }
+  }
   useEffect(() => { if (o) { document.title = `Orçamento nº ${o.numero} · ${o.empresa.nome}`; setNome((n) => n || o.cliente_nome); } }, [o]);
 
   async function confirmar() {
     if (nome.trim().length < 2) { setErro('Digite seu nome.'); return; }
     setEnviando(true);
-    const { error } = await supabase.rpc('aprovar_orcamento', { p_token: token, p_nome: nome.trim().slice(0, 120) });
+    const { error } = await supabase.rpc('aprovar_orcamento', { p_token: token, p_nome: nome.trim().slice(0, 120), p_assinatura: assinatura });
     setEnviando(false);
     if (error) { setErro(mensagemErro(error)); return; }
     setAprovar(false);
@@ -132,7 +150,7 @@ export function Publico({ token }: { token: string }) {
 
         <section className="entrar-4 pilha-p" aria-live="polite">
           {o.aprovado_em ? (
-            <div className="alerta alerta-ok"><IcCheckCirc /><span>Orçamento aprovado por <strong>{o.aprovado_por}</strong> em {data(o.aprovado_em)}. A {o.empresa.nome} já foi avisada.</span></div>
+            <div className="alerta alerta-ok"><IcCheckCirc /><span>Orçamento aprovado{o.assinado ? ' e assinado' : ''} por <strong>{o.aprovado_por}</strong> em {data(o.aprovado_em)}. A {o.empresa.nome} já foi avisada.</span></div>
           ) : o.vencido ? (
             <div className="alerta alerta-aviso"><IcAlerta /><span>Este orçamento passou da validade. Fale com a empresa para atualizar os valores.</span></div>
           ) : !podeAprovar ? (
@@ -147,6 +165,17 @@ export function Publico({ token }: { token: string }) {
             ? <button className="btn btn-secundario btn-bloco" style={{ minHeight: 52 }} onClick={() => { setErroNeg(''); setNegociar(true); }}><IcEnviar />Quero negociar</button>
             : zap && <a className="btn btn-secundario btn-bloco" href={zap} target="_blank" rel="noopener noreferrer"><IcEnviar />Falar com a empresa</a>}
         </section>
+
+        {pix && (
+          <section className="cartao entrar-4 pix-cartao" aria-labelledby="t-pix">
+            <h2 className="rotulo" id="t-pix">Pagar com Pix</h2>
+            <p className="sub">Use o valor combinado com a {o.empresa.nome} (sinal ou total).</p>
+            {qrPix && <img className="pix-qr" src={qrPix} alt="QR Code Pix" width={180} height={180} />}
+            <div className="linha-kv"><span>Chave</span><strong className="pix-chave">{o.empresa.chave_pix}</strong></div>
+            <button className="btn btn-primario btn-bloco" onClick={() => copiar(pix, 'cc')}><IcCopiar />{copiado === 'cc' ? 'Copiado!' : 'Copiar Pix copia e cola'}</button>
+            <button className="btn btn-fantasma btn-bloco" onClick={() => copiar(o.empresa.chave_pix!, 'ch')}>{copiado === 'ch' ? 'Chave copiada!' : 'Copiar só a chave'}</button>
+          </section>
+        )}
 
         <p className="publico-rodape">Orçamento feito com <strong>VEIO</strong></p>
       </main>
@@ -175,6 +204,10 @@ export function Publico({ token }: { token: string }) {
           <form className="pilha" onSubmit={(e) => { e.preventDefault(); confirmar(); }} noValidate>
             <p style={{ color: 'var(--ink-2)' }}>Ao confirmar, você aprova o orçamento nº {o.numero} de <strong>{moeda(o.total)}</strong>. A {o.empresa.nome} entra em contato para combinar a medição e o pagamento.</p>
             <Campo rotulo="Seu nome" value={nome} onChange={(e) => setNome(e.target.value)} erro={erro} maxLength={120} autoComplete="name" />
+            <div className="campo">
+              <span className="rotulo-campo">Sua assinatura (opcional)</span>
+              <QuadroAssinatura onChange={aoAssinar} />
+            </div>
             <Botao type="submit" carregando={enviando} className="btn btn-ok btn-bloco">Confirmar aprovação</Botao>
           </form>
         </Folha>
