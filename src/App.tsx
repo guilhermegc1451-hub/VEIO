@@ -1,8 +1,9 @@
-import { useEffect, useState, type MouseEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type MouseEvent, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { configurado, supabase, urlLogo } from './lib/supabase';
 import { irPara, lerTela, tokenPublico, useRota } from './lib/rota';
-import { DadosProvider, diasDeTeste, iniciais, planoAtivo, useDados } from './lib/dados';
+import { DadosProvider, iniciais, planoAtivo, useDados } from './lib/dados';
+import { LIMITE_GRATIS, cartaoMostrado, cartaoNaVez, mesAtual, situacao } from './lib/planos';
 import { useTema } from './lib/tema';
 import { Splash } from './components/Splash';
 import { IcAjustes, IcClientes, IcInicio, IcLua, IcMais, IcOrcamentos, IcPedras, IcSol } from './components/Icones';
@@ -15,6 +16,10 @@ import { Clientes, ClienteDetalhe } from './pages/Clientes';
 import { Catalogo } from './pages/Catalogo';
 import { Ajustes } from './pages/Ajustes';
 import { Publico } from './pages/Publico';
+import { Planos } from './pages/Planos';
+import { Privacidade } from './pages/Privacidade';
+import { AvisoCookies, cookiesRespondido } from './components/AvisoCookies';
+import { CartaoAssinar } from './components/CartaoAssinar';
 
 export const WHATSAPP_VENDAS = '5512997079233';
 
@@ -52,11 +57,13 @@ export function App() {
     );
   }
 
-  // Link do cliente: abre sem login e sem tela de carregamento do painel.
-  if (token) return <Publico token={token} />;
+  // Páginas abertas: link do cliente e política de privacidade (sem login).
+  if (caminho === '/privacidade') return <><Privacidade /></>;
+  if (token) return <><Publico token={token} /><AvisoCookies /></>;
 
   return (
     <>
+      {pronto && <AvisoCookies />}
       {!splashFora && <Splash saindo={splashSaindo} />}
       {pronto && (!sessao || recuperacao ? (
         <Auth recuperacao={recuperacao} aoTrocarSenha={() => setTimeout(() => setRecuperacao(false), 1200)} />
@@ -92,9 +99,36 @@ function BotaoTema() {
 function Painel() {
   const caminho = useRota();
   const tela = lerTela(caminho);
-  const { empresa, carregando, erro, recarregar } = useDados();
-  const dias = diasDeTeste(empresa);
+  const { empresa, carregando, erro, recarregar, usoMes } = useDados();
+  const sit = situacao(empresa);
   const ativo = planoAtivo(empresa);
+  const [cartao, setCartao] = useState<null | 'lembrete' | 'limite'>(null);
+  const fecharCartao = useCallback(() => setCartao(null), []);
+  const naoPaga = !!empresa && !sit.pago && sit.tipo !== 'bloqueado';
+
+  // Card de assinatura: pelo menos 5 vezes por dia para quem não paga.
+  // Não aparece no meio de um orçamento sendo digitado, na tela de planos nem antes do aviso de cookies.
+  useEffect(() => {
+    if (!naoPaga) return;
+    const verificar = () => {
+      if (document.visibilityState !== 'visible' || !cookiesRespondido()) return;
+      const t = lerTela(location.pathname).nome;
+      if (t === 'novo' || t === 'editar' || t === 'planos') return;
+      if (cartaoNaVez()) { cartaoMostrado(); setCartao((c) => c ?? 'lembrete'); }
+    };
+    const primeira = setTimeout(verificar, 1800);
+    const relogio = setInterval(verificar, 60_000);
+    document.addEventListener('visibilitychange', verificar);
+    window.addEventListener('veio:cookies', verificar);
+    return () => { clearTimeout(primeira); clearInterval(relogio); document.removeEventListener('visibilitychange', verificar); window.removeEventListener('veio:cookies', verificar); };
+  }, [naoPaga, caminho]);
+
+  // Bateu no limite do grátis em qualquer tela: abre o card na hora.
+  useEffect(() => {
+    const abrir = () => setCartao('limite');
+    window.addEventListener('veio:assinar', abrir);
+    return () => window.removeEventListener('veio:assinar', abrir);
+  }, []);
   const logo = urlLogo(empresa?.logo_path);
 
   useEffect(() => { if (caminho === '/') irPara('/inicio', true); }, [caminho]);
@@ -117,10 +151,10 @@ function Painel() {
     case 'cliente': pagina = <ClienteDetalhe id={tela.id} />; break;
     case 'catalogo': pagina = <Catalogo aba={tela.aba} />; break;
     case 'ajustes': pagina = <Ajustes />; break;
+    case 'planos': pagina = <Planos />; break;
     default: pagina = <Inicio />;
   }
   const comFab = (tela.nome === 'inicio' || tela.nome === 'orcamentos') && ativo;
-  const msgAssinar = `https://wa.me/${WHATSAPP_VENDAS}?text=${encodeURIComponent('Olá! Quero assinar o VEIO para a ' + (empresa?.nome ?? ''))}`;
 
   return (
     <div className="app">
@@ -142,17 +176,22 @@ function Painel() {
           <BotaoTema />
         </header>
         <main className="conteudo" key={caminho}>
-          {empresa && !ativo && (
-            <div className="faixa-plano" role="status"><span>Seu período de teste acabou. Seus orçamentos continuam salvos.</span><a href={msgAssinar} target="_blank" rel="noopener noreferrer">Assinar agora</a></div>
+          {empresa && sit.tipo === 'gratis' && usoMes >= LIMITE_GRATIS && tela.nome !== 'planos' && (
+            <div className="faixa-plano" role="status"><span>Você usou os {LIMITE_GRATIS} orçamentos grátis de {mesAtual()}.</span><button onClick={() => setCartao('limite')}>Assinar agora</button></div>
           )}
-          {empresa && ativo && dias !== null && dias <= 5 && (
-            <div className="faixa-plano" role="status"><span>Faltam {dias} {dias === 1 ? 'dia' : 'dias'} do seu teste grátis.</span><a href={msgAssinar} target="_blank" rel="noopener noreferrer">Assinar</a></div>
+          {empresa && sit.tipo === 'teste' && sit.diasTeste !== null && sit.diasTeste <= 5 && tela.nome !== 'planos' && (
+            <div className="faixa-plano" role="status"><span>Faltam {sit.diasTeste} {sit.diasTeste === 1 ? 'dia' : 'dias'} do seu teste sem limite.</span><button onClick={() => irPara('/planos')}>Ver planos</button></div>
+          )}
+          {empresa && sit.tipo === 'bloqueado' && (
+            <div className="faixa-plano" role="status"><span>Conta bloqueada. Seus orçamentos continuam salvos.</span><a href={`https://wa.me/${WHATSAPP_VENDAS}`} target="_blank" rel="noopener noreferrer">Falar com o suporte</a></div>
           )}
           {pagina}
         </main>
       </div>
 
       {comFab && <button className="btn btn-primario fab" onClick={() => irPara('/orcamentos/novo')}><IcMais />Novo orçamento</button>}
+
+      {cartao && naoPaga && <CartaoAssinar motivo={cartao} fechar={fecharCartao} />}
 
       <nav className="nav-baixo" aria-label="Menu">
         {MENU.map((m) => (

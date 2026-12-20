@@ -3,6 +3,7 @@ import { CAMPOS_ORC, supabase, type Orcamento } from '../lib/supabase';
 import { moeda } from '../lib/formato';
 import { irPara } from '../lib/rota';
 import { planoAtivo, useDados } from '../lib/dados';
+import { LIMITE_GRATIS, mesAtual, situacao } from '../lib/planos';
 import { Vazio } from '../components/UI';
 import { Veios } from '../components/Veios';
 import { LinhaOrcamento } from '../components/LinhaOrcamento';
@@ -17,7 +18,8 @@ function saudacao() {
 }
 
 export function Inicio() {
-  const { empresa, pedras, servicos } = useDados();
+  const { empresa, pedras, servicos, usoMes } = useDados();
+  const sit = situacao(empresa);
   const [orcs, setOrcs] = useState<Orcamento[] | null>(null);
   const [pagos, setPagos] = useState<{ orcamento_id: string; valor: number; pago_em: string }[]>([]);
 
@@ -102,6 +104,14 @@ export function Inicio() {
             <div className="stat"><span className="v">{r.abertos}</span><span className="r">clientes abriram e não responderam</span></div>
             <div className="stat"><span className="v">{r.rascunhos}</span><span className="r">rascunhos para enviar</span></div>
           </div>
+
+          {sit.tipo === 'gratis' && (
+            <button className="uso-gratis entrar-3" onClick={() => irPara('/planos')}>
+              <div><strong>Plano grátis</strong><span>{Math.min(usoMes, LIMITE_GRATIS)} de {LIMITE_GRATIS} orçamentos usados em {mesAtual()}</span></div>
+              <div className="ca-uso-barra" aria-hidden="true">{Array.from({ length: LIMITE_GRATIS }, (_, i) => <span key={i} className={i < usoMes ? 'on' : ''} />)}</div>
+              <span className="uso-link">Ver planos</span>
+            </button>
+          )}
 
           {r.atencao.length > 0 && (
             <section className="secao entrar-4" aria-labelledby="t-atencao">

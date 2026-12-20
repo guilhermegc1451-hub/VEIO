@@ -1,0 +1,11 @@
+import { createHmac } from 'node:crypto';
+import { assinaturaValida } from '../supabase/functions/stripe-webhook/assinatura.ts';
+let f = 0; const ok = (c: boolean, m: string) => { console.log((c ? '✔ ' : '✘ ') + m); if (!c) f++; };
+const seg = 'whsec_teste', corpo = '{"id":"evt_1"}', t = Math.floor(Date.now() / 1000);
+const sig = createHmac('sha256', seg).update(`${t}.${corpo}`).digest('hex');
+ok(await assinaturaValida(corpo, `t=${t},v1=${sig}`, seg), 'Assinatura correta da Stripe é aceita');
+ok(!(await assinaturaValida(corpo + ' ', `t=${t},v1=${sig}`, seg)), 'Corpo alterado é recusado');
+ok(!(await assinaturaValida(corpo, `t=${t},v1=${sig}`, 'whsec_outro')), 'Segredo errado é recusado');
+ok(!(await assinaturaValida(corpo, `t=${t - 600},v1=${createHmac('sha256', seg).update(`${t - 600}.${corpo}`).digest('hex')}`, seg)), 'Evento antigo (reenvio) é recusado');
+ok(!(await assinaturaValida(corpo, '', seg)), 'Sem assinatura é recusado');
+process.exit(f ? 1 : 0);

@@ -1,16 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { mensagemErro, supabase, urlLogo } from '../lib/supabase';
 import { avaliarSenha, data, formatarTelefone, soDigitos, telefoneValido } from '../lib/formato';
-import { diasDeTeste, useDados } from '../lib/dados';
+import { useDados } from '../lib/dados';
+import { LIMITE_GRATIS, STRIPE, mesAtual, situacao } from '../lib/planos';
+import { irPara } from '../lib/rota';
 import { useTema, type Tema } from '../lib/tema';
 import { prepararLogo } from '../lib/imagem';
 import { Botao, Campo, CampoSenha, Folha, useAviso } from '../components/UI';
 import { IcCadeado, IcImagem, IcLixo, IcSair } from '../components/Icones';
 
-const PLANOS: Record<string, string> = { teste: 'Teste grátis', basico: 'Básico', pro: 'Pro', bloqueado: 'Bloqueado' };
+const PLANOS: Record<string, string> = { teste: 'Teste grátis', gratis: 'Grátis', mensal: 'Mensal', vitalicio: 'Vitalício', bloqueado: 'Bloqueado' };
 
 export function Ajustes() {
-  const { empresa, recarregar } = useDados();
+  const { empresa, recarregar, usoMes } = useDados();
   const avisar = useAviso();
   const { tema, setTema } = useTema();
   const [nome, setNome] = useState(empresa?.nome ?? '');
@@ -96,18 +98,27 @@ export function Ajustes() {
     avisar('Senha alterada.');
   }
 
-  const dias = diasDeTeste(empresa);
+  const sit = situacao(empresa);
 
   return (
     <>
       <header className="topo entrar"><h1>Ajustes</h1></header>
 
-      <section className="cartao entrar" aria-labelledby="t-plano">
+      <section className="cartao entrar pilha" aria-labelledby="t-plano">
         <div className="secao-cab">
           <h2 className="rotulo" id="t-plano">Plano</h2>
-          <span className="selo s-rascunho">{PLANOS[empresa?.plano ?? 'teste']}</span>
+          <span className={`selo ${sit.pago ? 's-aprovado' : 's-rascunho'}`}>{PLANOS[sit.tipo]}</span>
         </div>
-        {dias !== null && <p className="sub" style={{ marginTop: 6 }}>{dias > 0 ? `Teste grátis até ${data(empresa!.teste_ate)} (${dias} ${dias === 1 ? 'dia' : 'dias'}).` : 'O teste grátis terminou.'}</p>}
+        <p className="sub">
+          {sit.tipo === 'vitalicio' && 'Orçamentos ilimitados para sempre.'}
+          {sit.tipo === 'mensal' && (sit.ate ? `Orçamentos ilimitados. Pago até ${data(sit.ate)}.` : 'Orçamentos ilimitados.')}
+          {sit.tipo === 'teste' && `Teste sem limite até ${data(sit.ate!)} (${sit.diasTeste} ${sit.diasTeste === 1 ? 'dia' : 'dias'}). Depois: ${LIMITE_GRATIS} orçamentos por mês no grátis.`}
+          {sit.tipo === 'gratis' && `${Math.min(usoMes, LIMITE_GRATIS)} de ${LIMITE_GRATIS} orçamentos grátis usados em ${mesAtual()}.`}
+          {sit.tipo === 'bloqueado' && 'Conta bloqueada. Fale com o suporte do VEIO.'}
+        </p>
+        {sit.tipo === 'mensal' && STRIPE.portal
+          ? <a className="btn btn-secundario btn-bloco" href={STRIPE.portal} target="_blank" rel="noopener noreferrer">Gerenciar assinatura</a>
+          : sit.tipo !== 'vitalicio' && <button className="btn btn-primario btn-bloco" onClick={() => irPara('/planos')}>Ver planos</button>}
       </section>
 
       <section className="secao entrar-2" aria-labelledby="t-marca">
@@ -175,6 +186,7 @@ export function Ajustes() {
           <button className="btn btn-secundario btn-bloco" onClick={() => setTrocarSenha(true)}><IcCadeado />Trocar senha</button>
           <button className="btn btn-secundario btn-bloco" onClick={() => supabase.auth.signOut({ scope: 'local' })}><IcSair />Sair deste aparelho</button>
           <button className="btn btn-fantasma btn-bloco" onClick={() => supabase.auth.signOut({ scope: 'global' })}>Sair de todos os aparelhos</button>
+          <button className="link" style={{ justifySelf: 'center' }} onClick={() => irPara('/privacidade')}>Privacidade e cookies</button>
         </div>
       </section>
 

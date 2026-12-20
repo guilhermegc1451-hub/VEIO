@@ -23,7 +23,7 @@ export type Status = 'rascunho' | 'enviado' | 'aprovado' | 'producao' | 'instala
 
 export interface Empresa {
   id: string; nome: string; telefone: string | null; cidade: string | null; documento: string | null;
-  validade_dias: number; plano: 'teste' | 'basico' | 'pro' | 'bloqueado'; teste_ate: string;
+  validade_dias: number; plano: 'teste' | 'gratis' | 'mensal' | 'vitalicio' | 'basico' | 'pro' | 'bloqueado'; teste_ate: string; plano_ate: string | null;
   logo_path: string | null; cond_pagamento: string | null; prazo_entrega: string | null; garantia: string | null;
 }
 export interface Pedra { id: string; empresa_id: string; nome: string; tipo: string; preco_m2: number; ativo: boolean }
@@ -48,13 +48,16 @@ export const CAMPOS_ORC =
 // Traduz erros para mensagens claras (sem expor detalhes internos).
 export function mensagemErro(e: unknown): string {
   const msg = (e as { message?: string })?.message ?? '';
+  // Bateu no limite do grátis: abre o card de assinatura.
+  if (/LIMITE_GRATIS/.test(msg)) window.dispatchEvent(new CustomEvent('veio:assinar', { detail: 'limite' }));
   const mapa: [RegExp, string][] = [
     [/Invalid login credentials/i, 'E-mail ou senha incorretos.'],
     [/Email not confirmed/i, 'Confirme seu e-mail antes de entrar. Veja sua caixa de entrada.'],
     [/User already registered/i, 'Este e-mail já tem conta. Tente entrar.'],
     [/rate limit|too many/i, 'Muitas tentativas. Aguarde alguns minutos e tente de novo.'],
     [/Password should be|weak|pwned/i, 'Senha fraca ou já vazada na internet. Use outra com 8+ caracteres, letras e números.'],
-    [/PLANO_EXPIRADO/, 'Seu período de teste acabou. Assine um plano para criar novos orçamentos.'],
+    [/LIMITE_GRATIS/, 'Você usou os 5 orçamentos grátis deste mês. Assine para continuar criando.'],
+    [/PLANO_EXPIRADO/, 'Esta conta está bloqueada. Fale com o suporte do VEIO.'],
     [/VENCIDO/, 'Este orçamento passou da validade. Fale com a marmoraria para atualizar.'],
     [/JA_RESPONDIDO/, 'Este orçamento já foi respondido.'],
     [/NOME_INVALIDO/, 'Digite seu nome para aprovar.'],

@@ -8,7 +8,7 @@ let falhas = 0;
 const ok = (c, msg) => { console.log((c ? '✔ ' : '✘ ') + msg); if (!c) falhas++; };
 
 await db.exec(`
-  create role anon nologin; create role authenticated nologin;
+  create role anon nologin; create role authenticated nologin; create role service_role nologin;
   create schema auth;
   create table auth.users (id uuid primary key, raw_user_meta_data jsonb default '{}');
   create function auth.uid() returns uuid language sql stable as
@@ -16,7 +16,7 @@ await db.exec(`
   grant usage on schema public, auth to anon, authenticated;
   grant execute on function auth.uid() to anon, authenticated;
 `);
-for (const f of ['001_veio_schema.sql', '002_funcoes_privadas.sql', '003_ferramentas.sql'])
+for (const f of ['001_veio_schema.sql', '002_funcoes_privadas.sql', '003_ferramentas.sql', '005_planos.sql'])
   await db.exec(readFileSync(new URL('../supabase/migrations/' + f, import.meta.url), 'utf8'));
 
 const A = '11111111-1111-1111-1111-111111111111';
@@ -79,9 +79,10 @@ ok((await como(B, () => db.query('select * from orcamento_itens'))).rows.length 
 ok(await como(B, () => falha(() => db.query(`insert into membros (empresa_id, user_id, papel) values ($1, $2, 'dono')`, [idA, B]))), 'Ninguém se adiciona como membro de outra empresa');
 ok(await como(B, () => falha(() => db.query(`update empresas set plano = 'pro' where id = $1`, [idB]))), 'Usuário não consegue mudar o próprio plano');
 
-// Plano vencido bloqueia orçamento novo
-await db.query(`update empresas set teste_ate = now() - interval '1 day' where id = $1`, [idA]);
-ok(await como(A, () => falha(() => db.query('select salvar_orcamento($1::jsonb)', [JSON.stringify(dados)]))), 'Teste vencido bloqueia orçamento novo');
+// Conta bloqueada não cria orçamento
+await db.query(`update empresas set plano = 'bloqueado' where id = $1`, [idA]);
+ok(await como(A, () => falha(() => db.query('select salvar_orcamento($1::jsonb)', [JSON.stringify(dados)]))), 'Conta bloqueada não cria orçamento novo');
+await db.query(`update empresas set plano = 'teste' where id = $1`, [idA]);
 
 // Telefone inválido é recusado
 await db.query(`update empresas set teste_ate = now() + interval '1 day' where id = $1`, [idA]);
@@ -117,6 +118,35 @@ await db.query(`update orcamentos set criado_em = now() - interval '30 days' whe
 await db.exec(`set session_replication_role = origin`);
 const tokV = (await db.query('select token_publico from orcamentos where id = $1', [orcId])).rows[0].token_publico;
 ok(await como(null, () => falha(() => db.query("select aprovar_orcamento($1, 'Cliente X')", [tokV]))), 'Orçamento vencido não pode ser aprovado');
+
+
+// ===== 005: plano grátis e Stripe =====
+const erroDe = async (fn) => { try { await fn(); return ''; } catch (e) { return String(e.message); } };
+await db.query(`update empresas set plano = 'gratis', teste_ate = now() - interval '1 day' where id = $1`, [idB]);
+const dadosB = { empresa_id: idB, cliente_nome: 'Cliente B', itens: [] };
+let criados = 0;
+for (let i = 0; i < 5; i++) { if (!(await erroDe(() => como(B, () => db.query('select salvar_orcamento($1::jsonb)', [JSON.stringify(dadosB)]))))) criados++; }
+ok(criados === 5, 'Plano grátis cria 5 orçamentos no mês');
+ok((await erroDe(() => como(B, () => db.query('select salvar_orcamento($1::jsonb)', [JSON.stringify(dadosB)]))) ).includes('LIMITE_GRATIS'), 'O 6º orçamento do mês no grátis é recusado pelo servidor');
+ok(await como(B, () => falha(() => db.query("select stripe_processar('evt_x', 'checkout.session.completed', $1::jsonb)", [JSON.stringify({ mode: 'payment', payment_status: 'paid', client_reference_id: idB })]))), 'Usuário não consegue se dar plano pago chamando a função da Stripe');
+ok(await como(null, () => falha(() => db.query("select stripe_processar('evt_x', 'checkout.session.completed', '{}'::jsonb)"))), 'Visitante não chama a função da Stripe');
+
+const stripe = async (id, tipo, obj) => { await db.exec('reset role; set role service_role;'); try { return (await db.query('select stripe_processar($1, $2, $3::jsonb) r', [id, tipo, JSON.stringify(obj)])).rows[0].r; } finally { await db.exec('reset role;'); } };
+await db.exec('grant usage on schema public to service_role;');
+ok(await stripe('evt_0', 'checkout.session.completed', { mode: 'subscription', payment_status: 'unpaid', client_reference_id: idB }) === 'aguardando_pagamento', 'Pagamento não confirmado não libera plano');
+ok(await stripe('evt_1', 'checkout.session.completed', { mode: 'payment', payment_status: 'paid', client_reference_id: '00000000-0000-4000-8000-000000000000' }) === 'sem_empresa', 'Pagamento sem empresa válida não libera ninguém');
+ok(await stripe('evt_2', 'checkout.session.completed', { mode: 'subscription', payment_status: 'paid', client_reference_id: idB, customer: 'cus_b', subscription: 'sub_b' }) === 'mensal', 'Assinatura mensal paga ativa o plano');
+let eB = (await db.query('select plano, plano_ate from empresas where id = $1', [idB])).rows[0];
+ok(eB.plano === 'mensal' && new Date(eB.plano_ate) > new Date(Date.now() + 30 * 864e5), 'Mensal fica liberado por um mês');
+ok(!(await erroDe(() => como(B, () => db.query('select salvar_orcamento($1::jsonb)', [JSON.stringify(dadosB)])))), 'Com o Mensal, o limite some');
+ok(await stripe('evt_2', 'checkout.session.completed', { mode: 'payment', payment_status: 'paid', client_reference_id: idB }) === 'repetido', 'Evento repetido da Stripe é ignorado');
+const fim = Math.floor(Date.now() / 1000) + 60 * 864e2;
+ok(await stripe('evt_3', 'invoice.paid', { parent: { subscription_details: { subscription: 'sub_b' } }, lines: { data: [{ period: { end: fim } }] } }) === 'renovado', 'Renovação mensal estende o plano');
+ok(await stripe('evt_4', 'customer.subscription.deleted', { id: 'sub_b' }) === 'cancelado', 'Cancelamento da assinatura é aplicado');
+eB = (await db.query('select plano from empresas where id = $1', [idB])).rows[0];
+ok(eB.plano === 'gratis', 'Ao cancelar, volta para o grátis (dados continuam salvos)');
+ok(await stripe('evt_5', 'checkout.session.completed', { mode: 'payment', payment_status: 'paid', client_reference_id: idB, customer: 'cus_b' }) === 'vitalicio', 'Pagamento único ativa o Vitalício');
+ok(await stripe('evt_6', 'customer.subscription.deleted', { id: 'sub_b' }) === 'sem_empresa' && (await db.query('select plano from empresas where id = $1', [idB])).rows[0].plano === 'vitalicio', 'Vitalício nunca é rebaixado');
 
 console.log(falhas ? `\n${falhas} FALHA(S)` : '\nTodos os testes de segurança passaram');
 process.exit(falhas ? 1 : 0);

@@ -156,7 +156,8 @@ export function Auth({ recuperacao, aoTrocarSenha }: { recuperacao?: boolean; ao
 
               {modo === 'entrar' && <button className="link" style={{ justifySelf: 'center' }} onClick={() => trocar('esqueci')}>Esqueci minha senha</button>}
               {modo === 'esqueci' && <button className="link" style={{ justifySelf: 'center' }} onClick={() => trocar('entrar')}>Voltar para entrar</button>}
-              {modo === 'criar' && <p className="rodape-auth">Ao criar a conta, você concorda em usar o VEIO apenas para a sua empresa.</p>}
+              {modo === 'criar' && <p className="rodape-auth">Ao criar a conta, você concorda em usar o VEIO apenas para a sua empresa e com a <a href="/privacidade">política de privacidade</a>.</p>}
+              {modo !== 'criar' && <p className="rodape-auth"><a href="/privacidade">Privacidade e cookies</a></p>}
             </>
           )}
         </div>

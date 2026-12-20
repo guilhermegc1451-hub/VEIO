@@ -354,3 +354,78 @@ select.entrada { appearance: none; background-image: url("data:image/svg+xml,%3C
 .publico-corpo { max-width: 640px; margin: -52px auto 0; padding: 0 16px; position: relative; display: grid; gap: 14px; }
 .publico-rodape { text-align: center; font-size: 0.8125rem; color: var(--ink-3); margin-top: 28px; }
 .publico-rodape strong { font-family: var(--font-display); letter-spacing: 0.06em; color: var(--ink-2); }
+
+/* ===================== Planos e card de assinatura ===================== */
+.faixa-plano button { background: none; border: 0; padding: 0; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.fundo-assinar { z-index: 60; background: rgba(10,10,12,0.62); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+.cartao-assinar { background: var(--surface); color: var(--ink); border-radius: 24px 24px 0 0; max-height: 94dvh; overflow-y: auto; animation: subir 0.4s var(--ease) both; box-shadow: var(--sombra-lg); }
+.ca-topo { position: relative; overflow: hidden; background: #1c1d20; color: #f4f2ec; padding: 26px 22px 22px; }
+.ca-topo > *:not(.veios) { position: relative; }
+.ca-topo .veios path { stroke: #d8c59f; opacity: 0.3; }
+.ca-topo .sobrancelha { color: #d8c59f; }
+.ca-topo h2 { font-size: 1.625rem; margin: 8px 40px 8px 0; letter-spacing: -0.02em; }
+.ca-topo p { color: rgba(244,242,236,0.74); font-size: 0.9375rem; }
+.ca-fechar { position: absolute !important; top: 14px; right: 14px; color: #f4f2ec; }
+.ca-fechar:hover { background: rgba(255,255,255,0.08); }
+.ca-uso { margin-top: 16px; display: grid; gap: 8px; font-size: 0.8125rem; color: rgba(244,242,236,0.74); }
+.ca-uso-barra { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+.ca-uso-barra span { height: 6px; border-radius: 3px; background: rgba(128,128,128,0.28); }
+.ca-uso-barra span.on { background: var(--veio); }
+.ca-topo .ca-uso-barra span { background: rgba(255,255,255,0.14); }
+.ca-topo .ca-uso-barra span.on { background: #d8c59f; }
+.ca-corpo { padding: 20px 22px calc(22px + var(--safe-b)); display: grid; gap: 16px; }
+.ca-opcoes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ca-opcao { text-align: left; display: grid; gap: 2px; padding: 14px; border-radius: 16px; border: 1.5px solid var(--line-2); background: var(--surface); color: var(--ink); cursor: pointer; font: inherit; transition: border-color 0.2s, background-color 0.2s, transform 0.25s var(--ease); min-height: 44px; }
+.ca-opcao:hover { border-color: var(--ink-3); }
+.ca-opcao:active { transform: scale(0.99); }
+.ca-opcao[aria-checked='true'] { border-color: var(--ink); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--ink); }
+.ca-nome { font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-3); }
+.ca-preco { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; }
+.ca-preco small, .plano-preco small { font-size: 0.8125rem; font-weight: 500; color: var(--ink-3); font-family: var(--font); letter-spacing: 0; }
+.ca-nota { font-size: 0.75rem; color: var(--ink-2); }
+.ca-beneficios { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
+.ca-beneficios li { display: flex; gap: 10px; align-items: flex-start; font-size: 0.9375rem; color: var(--ink-2); }
+.ca-beneficios svg { width: 18px; height: 18px; flex: none; color: var(--ok); margin-top: 2px; }
+.ca-cta { min-height: 54px; font-size: 1rem; }
+.ca-seguro { display: flex; gap: 6px; align-items: center; justify-content: center; font-size: 0.75rem; color: var(--ink-3); text-align: center; }
+.ca-acoes { display: flex; justify-content: space-between; gap: 8px; margin-top: -6px; }
+.ca-acoes .btn { min-height: 44px; padding: 0 12px; font-size: 0.875rem; }
+@media (min-width: 640px) {
+  .cartao-assinar { width: 100%; max-width: 460px; border-radius: 24px; animation: entrar 0.4s var(--ease) both; }
+}
+
+.uso-gratis { display: grid; grid-template-columns: 1fr auto; gap: 10px 14px; align-items: center; width: 100%; margin-top: 12px; padding: 14px 16px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); text-align: left; cursor: pointer; font: inherit; transition: border-color 0.2s; }
+.uso-gratis:hover { border-color: var(--ink-3); }
+.uso-gratis strong { display: block; font-size: 0.9375rem; }
+.uso-gratis span { font-size: 0.8125rem; color: var(--ink-2); }
+.uso-gratis .ca-uso-barra { grid-column: 1 / -1; grid-row: 2; }
+.uso-gratis .uso-link { font-weight: 700; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+
+.planos-heroi .grande { font-size: 2rem; }
+.alerta-plano { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; font-weight: 600; }
+.alerta-plano .girando { border-color: var(--line-2); border-top-color: var(--ink); }
+.planos-grade { display: grid; gap: 12px; margin-top: 16px; }
+@media (min-width: 900px) { .planos-grade { grid-template-columns: repeat(3, 1fr); align-items: start; } }
+.plano-cartao { display: grid; gap: 12px; padding: 20px; border-radius: 20px; background: var(--surface); border: 1px solid var(--line); }
+.plano-cartao.destaque { border: 1.5px solid var(--ink); box-shadow: var(--sombra-lg); }
+.plano-cab { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.plano-cab h2 { font-size: 1.125rem; }
+.plano-cab .selo { display: inline-flex; gap: 4px; align-items: center; }
+.plano-preco { font-size: 2rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1; }
+
+/* ===================== Cookies e privacidade ===================== */
+.aviso-cookies { position: fixed; z-index: 70; left: 12px; right: 12px; bottom: calc(12px + var(--safe-b)); display: grid; gap: 12px; padding: 16px; border-radius: 18px; background: var(--surface); color: var(--ink); border: 1px solid var(--line-2); box-shadow: var(--sombra-lg); animation: entrar 0.45s var(--ease) 0.4s both; max-width: 560px; margin: 0 auto; }
+.ac-texto strong { font-family: var(--font-display); font-size: 1rem; }
+.ac-texto p { font-size: 0.875rem; color: var(--ink-2); margin-top: 4px; }
+.ac-acoes { display: flex; gap: 8px; justify-content: flex-end; }
+.ac-acoes .btn { min-height: 44px; }
+@media (min-width: 900px) { .aviso-cookies { left: auto; right: 24px; bottom: 24px; margin: 0; } }
+.privacidade { max-width: 720px; margin: 0 auto; padding: calc(16px + var(--safe-t)) 20px 60px; }
+.privacidade section { margin-top: 26px; }
+.privacidade h2 { font-size: 1.125rem; margin-bottom: 8px; }
+.privacidade p, .privacidade li { color: var(--ink-2); font-size: 0.9375rem; }
+.privacidade ul { padding-left: 20px; display: grid; gap: 6px; margin: 8px 0; }
+.privacidade p + p { margin-top: 8px; }
+.privacidade a { color: var(--ink); font-weight: 600; }
+.rodape-auth a { color: var(--ink-2); font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .cartao-assinar, .aviso-cookies { animation: none; } }

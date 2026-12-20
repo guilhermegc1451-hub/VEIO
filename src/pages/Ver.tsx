@@ -13,7 +13,7 @@ const FORMAS: Record<string, string> = { pix: 'Pix', dinheiro: 'Dinheiro', carta
 const quando = (iso: string) => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
 export function Ver({ id }: { id: string }) {
-  const { empresa, pedras, servicos } = useDados();
+  const { empresa, pedras, servicos, atualizarUso } = useDados();
   const avisar = useAviso();
   const [orc, setOrc] = useState<Orcamento | null>(null);
   const [itens, setItens] = useState<Item[]>([]);
@@ -93,6 +93,7 @@ export function Ver({ id }: { id: string }) {
     });
     setOcupado('');
     if (error) { avisar(mensagemErro(error), true); return; }
+    atualizarUso();
     avisar('Cópia criada.');
     irPara(`/orcamentos/${novo}`);
   }

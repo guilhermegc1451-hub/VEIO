@@ -3,6 +3,7 @@ import { supabase, mensagemErro, type Cliente, type Item, type Orcamento } from 
 import { formatarTelefone, lerNumero, moeda, numero, soDigitos, telefoneValido, UNIDADE_CURTA } from '../lib/formato';
 import { irPara } from '../lib/rota';
 import { planoAtivo, useDados } from '../lib/dados';
+import { LIMITE_GRATIS, podeCriar } from '../lib/planos';
 import { Botao, Campo, Vazio, useAviso } from '../components/UI';
 import { IcAlerta, IcLixo, IcMais, IcPedras, IcVoltar } from '../components/Icones';
 
@@ -17,7 +18,7 @@ const novoServ = (id = ''): ServForm => ({ k: seq++, servico_id: id, qtd: '1' })
 const txt = (n: number | null | undefined) => (n === null || n === undefined ? '' : String(n).replace('.', ','));
 
 export function Editor({ id, clienteId }: { id?: string; clienteId?: string }) {
-  const { empresa, pedras, servicos } = useDados();
+  const { empresa, pedras, servicos, usoMes, atualizarUso } = useDados();
   const avisar = useAviso();
   const pedrasAtivas = pedras.filter((p) => p.ativo);
   const servAtivos = servicos.filter((s) => s.ativo);
@@ -161,12 +162,19 @@ export function Editor({ id, clienteId }: { id?: string; clienteId?: string }) {
     setSalvando(false);
     if (error) { avisar(mensagemErro(error), true); return; }
     setSujo(false);
+    if (!id) atualizarUso();
     avisar(id ? 'Orçamento atualizado.' : 'Orçamento salvo.');
     irPara(`/orcamentos/${novoId}`, true);
   }
 
   if (!id && !planoAtivo(empresa)) {
-    return <Vazio icone={<IcAlerta />} titulo="Teste encerrado" texto="Assine um plano para criar novos orçamentos. Os antigos continuam salvos." />;
+    return <Vazio icone={<IcAlerta />} titulo="Conta bloqueada" texto="Fale com o suporte do VEIO. Seus orçamentos continuam salvos." />;
+  }
+  if (!id && !podeCriar(empresa, usoMes)) {
+    return (
+      <Vazio icone={<IcAlerta />} titulo="Limite do grátis atingido" texto={`Você já fez ${LIMITE_GRATIS} orçamentos grátis este mês. Assine para continuar; os anteriores continuam salvos.`}
+        acao={<button className="btn btn-primario" onClick={() => window.dispatchEvent(new CustomEvent('veio:assinar'))}>Ver como assinar</button>} />
+    );
   }
   if (pedrasAtivas.length === 0 && !id) {
     return (

@@ -22,6 +22,14 @@ App real (React + Vite + TypeScript) com banco e login no Supabase, publicado na
 - PDF novo com QR code para aprovar e espaço para assinatura
 - Tema escuro e claro
 
+## Planos e Stripe (versão 3)
+- Grátis: 5 orçamentos por mês (limite conferido no servidor). Mensal R$ 49. Vitalício R$ 397.
+- Card de assinatura aparece pelo menos 5 vezes por dia para quem não paga (nunca no meio de um orçamento).
+- Pagamento por Links de Pagamento da Stripe; o plano só é liberado pela função `stripe-webhook` (Supabase), que confere a assinatura da Stripe.
+- Variáveis na Vercel: `VITE_STRIPE_LINK_MENSAL`, `VITE_STRIPE_LINK_VITALICIO`, `VITE_STRIPE_PORTAL` (todas públicas). Sem elas, os botões levam ao WhatsApp.
+- Segredo no Supabase (Edge Functions → Secrets): `STRIPE_WEBHOOK_SECRET`. Nunca colocar chave secreta da Stripe na Vercel.
+- Aviso de cookies (só essenciais) e página /privacidade.
+
 ## Segurança (feita antes do visual)
 - **RLS em todas as tabelas:** cada marmoraria só vê os próprios dados. Visitante sem login não acessa nada.
 - **Total calculado no banco:** o navegador não consegue mandar preço ou total falso.
@@ -31,12 +39,12 @@ App real (React + Vite + TypeScript) com banco e login no Supabase, publicado na
 - **Login PKCE**, senha forte (8+ com letra e número), trava após 5 tentativas erradas.
 - **Cabeçalhos de segurança** (vercel.json): CSP, HSTS, anti-iframe, nosniff, Referrer e Permissions Policy.
 - Só a chave pública do Supabase vai para o navegador. **Nunca** coloque a `service_role` na Vercel.
-- 29 testes automáticos de segurança: `npm run test:seguranca`
+- 49 testes automáticos de segurança: `npm run test:seguranca`
 - Link do cliente: código aleatório de 122 bits; mostra só o necessário; não deixa forjar aprovação pelo painel.
 - Fotos privadas (só a marmoraria vê); logos sem SVG; limites de tamanho e formato no servidor.
 
 ## Como colocar no ar
-1. **Supabase** → crie um projeto → SQL Editor → rode os arquivos de `supabase/migrations/` em ordem (001, 002, 003, 004).
+1. **Supabase** → crie um projeto → SQL Editor → rode os arquivos de `supabase/migrations/` em ordem (001 a 005).
 2. **Supabase → Authentication:**
    - Providers → Email: deixe "Confirm email" ligado.
    - Password: mínimo 8 caracteres, exigir letras e números.
