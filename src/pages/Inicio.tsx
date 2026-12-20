@@ -47,6 +47,7 @@ export function Inicio() {
     const aReceber = lista.filter((o) => APROVADOS.includes(o.status))
       .reduce((s, o) => s + Math.max(Number(o.total) - (pagoPor.get(o.id) ?? 0), 0), 0);
     const atencao = lista.filter((o) =>
+      (o.negociar_em && (o.status === 'enviado' || o.status === 'rascunho')) ||
       (o.aprovado_em && o.status === 'aprovado') ||
       (o.visto_em && o.status === 'enviado') ||
       (APROVADOS.includes(o.status) && Number(o.total) - (pagoPor.get(o.id) ?? 0) > 0.009 && o.status === 'instalado'),

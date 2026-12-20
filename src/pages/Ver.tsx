@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CAMPOS_ORC, linkPublico, mensagemErro, supabase, urlLogo, type Item, type Orcamento, type Pagamento, type Status } from '../lib/supabase';
+import { CAMPOS_ORC, MOTIVOS_NEGOCIAR, linkPublico, mensagemErro, supabase, urlLogo, type Item, type Orcamento, type Pagamento, type Status } from '../lib/supabase';
 import { data, formatarTelefone, lerNumero, linkWhatsApp, moeda, numero, STATUS, UNIDADE_CURTA } from '../lib/formato';
 import { irPara } from '../lib/rota';
 import { planoAtivo, useDados } from '../lib/dados';
@@ -43,6 +43,14 @@ export function Ver({ id }: { id: string }) {
     const { error } = await supabase.from('orcamentos').update({ status: s }).eq('id', orc.id);
     if (error) { setOrc({ ...orc, status: anterior }); avisar(mensagemErro(error), true); }
   }
+  async function resolverNegociacao() {
+    if (!orc) return;
+    const { error } = await supabase.from('orcamentos').update({ negociar_em: null }).eq('id', orc.id);
+    if (error) { avisar(mensagemErro(error), true); return; }
+    setOrc({ ...orc, negociar_em: null, negociar_motivo: null });
+    avisar('Negociação marcada como resolvida.');
+  }
+
 
   const link = orc ? linkPublico(orc.token_publico) : '';
   const textoZap = (o: Orcamento) =>
@@ -132,6 +140,14 @@ export function Ver({ id }: { id: string }) {
         <span className={`selo ${STATUS[orc.status].classe}`}>{STATUS[orc.status].rotulo}</span>
       </header>
 
+      {orc.negociar_em && !orc.aprovado_em && (orc.status === 'enviado' || orc.status === 'rascunho') && (
+        <div className="alerta alerta-aviso entrar" role="status" style={{ marginBottom: 12 }}>
+          <IcEnviar />
+          <span style={{ flex: 1 }}>O cliente quer negociar <strong>{MOTIVOS_NEGOCIAR[orc.negociar_motivo ?? 'valor']?.texto}</strong> ({quando(orc.negociar_em)}).
+            {' '}<button className="link" onClick={resolverNegociacao}>Marcar como resolvido</button>
+          </span>
+        </div>
+      )}
       {orc.aprovado_em ? (
         <div className="alerta alerta-ok entrar" role="status" style={{ marginBottom: 12 }}><IcCheckCirc /><span><strong>{orc.aprovado_por}</strong> aprovou pelo link em {quando(orc.aprovado_em)}.</span></div>
       ) : orc.visto_em ? (

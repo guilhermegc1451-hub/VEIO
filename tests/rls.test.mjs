@@ -16,7 +16,7 @@ await db.exec(`
   grant usage on schema public, auth to anon, authenticated;
   grant execute on function auth.uid() to anon, authenticated;
 `);
-for (const f of ['001_veio_schema.sql', '002_funcoes_privadas.sql', '003_ferramentas.sql', '005_planos.sql', '006_excluir_conta.sql', '007_reembolso.sql', '008_ramos.sql', '009_sugestoes.sql', '010_acompanhamento.sql'])
+for (const f of ['001_veio_schema.sql', '002_funcoes_privadas.sql', '003_ferramentas.sql', '005_planos.sql', '006_excluir_conta.sql', '007_reembolso.sql', '008_ramos.sql', '009_sugestoes.sql', '010_acompanhamento.sql', '011_negociar.sql'])
   await db.exec(readFileSync(new URL('../supabase/migrations/' + f, import.meta.url), 'utf8'));
 
 const A = '11111111-1111-1111-1111-111111111111';
@@ -209,6 +209,25 @@ ok(await como(C, () => falha(() => db.query("select marcar_acompanhamento($1, 'a
 ok(await como(B, () => falha(() => db.query("select marcar_acompanhamento($1, 'hackear')", [orcU]))), 'Tipo inválido é recusado');
 ok(await como(B, () => falha(() => db.query(`update empresas set link_avaliacao = 'javascript:alert(1)' where id = $1`, [idB]))), 'Link de avaliação perigoso é recusado');
 ok(!(await erroDe(() => como(B, () => db.query(`update empresas set link_avaliacao = 'https://g.page/r/teste/review' where id = $1`, [idB])))), 'Link de avaliação https é aceito');
+
+// ===== 011: negociar =====
+await db.exec(`set session_replication_role = replica`);
+await db.query(`update orcamentos set status = 'enviado', aprovado_em = null where id = $1`, [orcU]);
+await db.exec(`set session_replication_role = origin`);
+ok(await como(null, () => falha(() => db.query("select pedir_negociacao($1, 'desconto_gratis')", [tokU]))), 'Motivo inválido é recusado');
+ok(await como(null, () => falha(() => db.query("select pedir_negociacao('00000000-0000-4000-8000-000000000000', 'valor')"))), 'Link inventado não registra negociação');
+await como(null, () => db.query("select pedir_negociacao($1, 'valor')", [tokU]));
+let ng = (await db.query('select negociar_em, negociar_motivo from orcamentos where id = $1', [orcU])).rows[0];
+ok(ng.negociar_em !== null && ng.negociar_motivo === 'valor', 'Cliente pede para negociar pelo link, sem login');
+ok((await como(null, () => db.query('select orcamento_publico($1) j', [tokU]))).rows[0].j.negociar_motivo === 'valor', 'Link mostra que o pedido foi feito');
+await como(B, () => db.query(`update orcamentos set negociar_em = now() + interval '1 day', negociar_motivo = 'prazo' where id = $1`, [orcU]));
+ng = (await db.query('select negociar_motivo from orcamentos where id = $1', [orcU])).rows[0];
+ok(ng.negociar_motivo === 'valor', 'Empresa não consegue forjar pedido de negociação');
+await como(B, () => db.query(`update orcamentos set negociar_em = null where id = $1`, [orcU]));
+ng = (await db.query('select negociar_em, negociar_motivo from orcamentos where id = $1', [orcU])).rows[0];
+ok(ng.negociar_em === null && ng.negociar_motivo === null, 'Empresa marca a negociação como resolvida');
+await como(null, () => db.query("select aprovar_orcamento($1, 'Cliente U')", [tokU]));
+ok(await como(null, () => falha(() => db.query("select pedir_negociacao($1, 'valor')", [tokU]))), 'Depois de aprovado não dá para pedir negociação');
 
 // ===== 006: excluir conta =====
 ok(await como(null, () => falha(() => db.query("select excluir_minha_conta('EXCLUIR')"))), 'Visitante não exclui conta de ninguém');

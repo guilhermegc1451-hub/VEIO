@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { mensagemErro, supabase, urlLogo } from '../lib/supabase';
+import { MOTIVOS_NEGOCIAR, mensagemErro, supabase, urlLogo } from '../lib/supabase';
 import { data, formatarTelefone, linkWhatsApp, moeda, numero, UNIDADE_CURTA } from '../lib/formato';
 import { iniciais } from '../lib/dados';
 import { Botao, Campo, Folha } from '../components/UI';
@@ -12,6 +12,7 @@ interface Publico {
   subtotal: number; desconto: number; total: number; observacoes: string | null;
   cond_pagamento: string | null; prazo_entrega: string | null; garantia: string | null;
   aprovado_em: string | null; aprovado_por: string | null; vencido: boolean;
+  negociar_em: string | null; negociar_motivo: string | null;
   empresa: { nome: string; telefone: string | null; cidade: string | null; logo_path: string | null };
   itens: { tipo: string; descricao: string; material: string | null; comprimento_cm: number | null; largura_cm: number | null; quantidade: number; area_m2: number; unidade: string | null; subtotal: number }[];
 }
@@ -22,6 +23,11 @@ export function Publico({ token }: { token: string }) {
   const [nome, setNome] = useState('');
   const [erro, setErro] = useState('');
   const [enviando, setEnviando] = useState(false);
+  const [negociar, setNegociar] = useState(false);
+  const [motivo, setMotivo] = useState('');
+  const [extra, setExtra] = useState('');
+  const [erroNeg, setErroNeg] = useState('');
+  const [avisado, setAvisado] = useState(false);
 
   async function carregar() {
     const { data: d, error } = await supabase.rpc('orcamento_publico', { p_token: token });
@@ -38,6 +44,24 @@ export function Publico({ token }: { token: string }) {
     if (error) { setErro(mensagemErro(error)); return; }
     setAprovar(false);
     carregar();
+  }
+
+  async function enviarNegociacao() {
+    if (!o) return;
+    if (!motivo) { setErroNeg('Escolha o que você quer negociar.'); return; }
+    setErroNeg('');
+    setEnviando(true);
+    const { error } = await supabase.rpc('pedir_negociacao', { p_token: token, p_motivo: motivo });
+    setEnviando(false);
+    if (error) { setErroNeg(mensagemErro(error)); return; }
+    setNegociar(false);
+    carregar();
+    if (o.empresa.telefone) {
+      const msg = `Olá! Sou ${o.cliente_nome}. Sobre o orçamento nº ${o.numero} (${moeda(o.total)}), gostaria de negociar ${MOTIVOS_NEGOCIAR[motivo].texto}.${extra.trim() ? `\n\n${extra.trim().slice(0, 500)}` : ''}`;
+      location.href = linkWhatsApp(o.empresa.telefone, msg);
+    } else {
+      setAvisado(true);
+    }
   }
 
   if (o === undefined) return <div className="publico"><div className="publico-topo" style={{ minHeight: 180 }} /><div className="publico-corpo"><div className="esqueleto" style={{ height: 260 }} /></div></div>;
@@ -116,11 +140,35 @@ export function Publico({ token }: { token: string }) {
           ) : (
             <button className="btn btn-ok btn-bloco" style={{ minHeight: 56, fontSize: '1rem' }} onClick={() => { setErro(''); setAprovar(true); }}><IcCheckCirc />Aprovar orçamento</button>
           )}
-          {zap && <a className="btn btn-secundario btn-bloco" href={zap} target="_blank" rel="noopener noreferrer"><IcEnviar />Falar com a empresa</a>}
+          {podeAprovar && o.negociar_em && (
+            <div className="alerta alerta-info"><IcEnviar /><span>Você pediu para negociar {MOTIVOS_NEGOCIAR[o.negociar_motivo ?? 'valor']?.texto} em {data(o.negociar_em)}. {avisado || !o.empresa.telefone ? `A ${o.empresa.nome} foi avisada e vai falar com você.` : 'Se a conversa não abriu, toque em “Quero negociar” de novo.'}</span></div>
+          )}
+          {podeAprovar
+            ? <button className="btn btn-secundario btn-bloco" style={{ minHeight: 52 }} onClick={() => { setErroNeg(''); setNegociar(true); }}><IcEnviar />Quero negociar</button>
+            : zap && <a className="btn btn-secundario btn-bloco" href={zap} target="_blank" rel="noopener noreferrer"><IcEnviar />Falar com a empresa</a>}
         </section>
 
         <p className="publico-rodape">Orçamento feito com <strong>VEIO</strong></p>
       </main>
+
+      {negociar && (
+        <Folha titulo="Quero negociar" fechar={() => setNegociar(false)}>
+          <form className="pilha" onSubmit={(e) => { e.preventDefault(); enviarNegociacao(); }} noValidate>
+            <p style={{ color: 'var(--ink-2)' }}>O que você quer conversar com a {o.empresa.nome} sobre o orçamento nº {o.numero}?</p>
+            <div className="opcoes-neg" role="radiogroup" aria-label="O que negociar" aria-describedby={erroNeg ? 'neg-erro' : undefined}>
+              {Object.entries(MOTIVOS_NEGOCIAR).map(([v, m]) => (
+                <button key={v} type="button" role="radio" aria-checked={motivo === v} className="opcao-neg" onClick={() => setMotivo(v)}>{m.rotulo}</button>
+              ))}
+            </div>
+            {erroNeg && <span id="neg-erro" className="erro" role="alert"><IcAlerta width={14} height={14} />{erroNeg}</span>}
+            <div className="campo">
+              <label htmlFor="neg-extra">Quer explicar melhor? (opcional)</label>
+              <textarea id="neg-extra" className="entrada" style={{ minHeight: 80 }} value={extra} onChange={(e) => setExtra(e.target.value)} maxLength={500} placeholder="Ex.: consigo fechar se parcelar em 3x" />
+            </div>
+            <Botao type="submit" carregando={enviando} className="btn btn-primario btn-bloco">{o.empresa.telefone ? <><IcEnviar />Enviar pelo WhatsApp</> : 'Avisar a empresa'}</Botao>
+          </form>
+        </Folha>
+      )}
 
       {aprovar && (
         <Folha titulo="Aprovar orçamento" fechar={() => setAprovar(false)}>

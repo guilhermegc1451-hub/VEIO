@@ -35,7 +35,15 @@ export interface Orcamento {
   criado_em: string; atualizado_em: string; cond_pagamento: string | null; prazo_entrega: string | null; garantia: string | null;
   token_publico: string; visto_em: string | null; aprovado_em: string | null; aprovado_por: string | null;
   lembrete_em?: string | null; cobranca_em?: string | null; avaliacao_em?: string | null;
+  negociar_em?: string | null; negociar_motivo?: 'valor' | 'pagamento' | 'prazo' | 'itens' | null;
 }
+
+export const MOTIVOS_NEGOCIAR: Record<string, { rotulo: string; texto: string }> = {
+  valor: { rotulo: 'Valor', texto: 'o valor' },
+  pagamento: { rotulo: 'Forma de pagamento', texto: 'a forma de pagamento' },
+  prazo: { rotulo: 'Prazo', texto: 'o prazo de entrega' },
+  itens: { rotulo: 'Mudar algum item', texto: 'alguns itens' },
+};
 export interface Item {
   id: string; orcamento_id: string; ordem: number; tipo: 'peca' | 'servico'; descricao: string;
   pedra_id: string | null; servico_id: string | null; comprimento_cm: number | null; largura_cm: number | null;
@@ -44,7 +52,7 @@ export interface Item {
 export interface Pagamento { id: string; orcamento_id: string; valor: number; forma: string; pago_em: string; observacao: string | null }
 
 export const CAMPOS_ORC =
-  'id, empresa_id, numero, cliente_id, cliente_nome, cliente_telefone, status, observacoes, desconto, subtotal, total, validade_dias, criado_em, atualizado_em, cond_pagamento, prazo_entrega, garantia, token_publico, visto_em, aprovado_em, aprovado_por, lembrete_em, cobranca_em, avaliacao_em';
+  'id, empresa_id, numero, cliente_id, cliente_nome, cliente_telefone, status, observacoes, desconto, subtotal, total, validade_dias, criado_em, atualizado_em, cond_pagamento, prazo_entrega, garantia, token_publico, visto_em, aprovado_em, aprovado_por, lembrete_em, cobranca_em, avaliacao_em, negociar_em, negociar_motivo';
 
 // Traduz erros para mensagens claras (sem expor detalhes internos).
 export function mensagemErro(e: unknown): string {
@@ -60,6 +68,7 @@ export function mensagemErro(e: unknown): string {
     [/ASSINATURA_ATIVA/, 'Cancele a assinatura Mensal antes de excluir a conta.'],
     [/CONFIRMACAO_INVALIDA/, 'Digite EXCLUIR para confirmar.'],
     [/LIMITE_GRATIS/, 'Você usou os 5 orçamentos grátis deste mês. Assine para continuar criando.'],
+    [/MOTIVO_INVALIDO/, 'Escolha o que você quer negociar.'],
     [/MEDIDA_INVALIDA/, 'Confira as medidas das peças.'],
     [/PLANO_EXPIRADO/, 'Esta conta está bloqueada. Fale com o suporte do VEIO.'],
     [/VENCIDO/, 'Este orçamento passou da validade. Fale com a empresa para atualizar.'],

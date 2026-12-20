@@ -1,4 +1,4 @@
-import { linkPublico, type Empresa, type Orcamento } from './supabase';
+import { MOTIVOS_NEGOCIAR, linkPublico, type Empresa, type Orcamento } from './supabase';
 import { moeda } from './formato';
 
 export type TipoAcomp = 'retomar' | 'cobrar' | 'avaliar';
@@ -16,7 +16,11 @@ export function listarAcompanhamento(orcs: Orcamento[], pagoPor: Map<string, num
   const retomar: ItemAcomp[] = [], cobrar: ItemAcomp[] = [], avaliar: ItemAcomp[] = [];
   for (const o of orcs) {
     const saldo = Math.max(Number(o.total) - (pagoPor.get(o.id) ?? 0), 0);
-    if (o.status === 'enviado' && dias(o.criado_em) >= ESPERA_RETOMAR && dias(o.lembrete_em) >= INTERVALO) {
+    const negociando = !!o.negociar_em && (o.status === 'enviado' || o.status === 'rascunho')
+      && (!o.lembrete_em || new Date(o.lembrete_em) < new Date(o.negociar_em));
+    if (negociando) {
+      retomar.push({ tipo: 'retomar', orc: o, saldo, contexto: `Quer negociar ${MOTIVOS_NEGOCIAR[o.negociar_motivo ?? 'valor']?.texto} · ${ha(dias(o.negociar_em))}`, ordem: -1 });
+    } else if (o.status === 'enviado' && dias(o.criado_em) >= ESPERA_RETOMAR && dias(o.lembrete_em) >= INTERVALO) {
       const contexto = o.visto_em ? `Abriu ${ha(dias(o.visto_em))} e não respondeu` : `Enviado ${ha(dias(o.criado_em))} · ainda não abriu`;
       retomar.push({ tipo: 'retomar', orc: o, saldo, contexto, ordem: o.visto_em ? 0 : 1 });
     }
@@ -39,6 +43,9 @@ const primeiroNome = (n: string) => n.trim().split(/\s+/)[0] ?? n;
 export function mensagemAcomp(it: ItemAcomp, empresa: Empresa) {
   const o = it.orc;
   const oi = `Oi, ${primeiroNome(o.cliente_nome)}! Tudo bem? Aqui é da ${empresa.nome}.`;
+  if (it.tipo === 'retomar' && o.negociar_em && (!o.lembrete_em || new Date(o.lembrete_em) < new Date(o.negociar_em))) {
+    return `${oi} Vi que você quer conversar sobre ${MOTIVOS_NEGOCIAR[o.negociar_motivo ?? 'valor']?.texto} do orçamento nº ${o.numero}. Vamos ver o que dá para ajustar?`;
+  }
   if (it.tipo === 'retomar') {
     const vencido = new Date(o.criado_em).getTime() + o.validade_dias * DIA < Date.now();
     const corpo = o.visto_em
