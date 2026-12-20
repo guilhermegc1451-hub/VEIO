@@ -8,9 +8,9 @@ export type TipoPago = 'mensal' | 'vitalicio';
 // O plano só é liberado pelo webhook da Stripe no servidor, nunca por este link.
 const env = import.meta.env as Record<string, string | undefined>;
 export const STRIPE = {
-  mensal: env.VITE_STRIPE_LINK_MENSAL || '',
-  vitalicio: env.VITE_STRIPE_LINK_VITALICIO || '',
-  portal: env.VITE_STRIPE_PORTAL || '',
+  mensal: env.VITE_STRIPE_LINK_MENSAL || 'https://buy.stripe.com/aFa5kD9wEcFSbuOdPV3VC01',
+  vitalicio: env.VITE_STRIPE_LINK_VITALICIO || 'https://buy.stripe.com/3cI14n9wEbBO2Yi5jp3VC02',
+  portal: env.VITE_STRIPE_PORTAL || 'https://billing.stripe.com/p/login/bJe3cv5go9tGbuOcLR3VC00',
 };
 
 const WHATSAPP_VENDAS = '5512997079233';

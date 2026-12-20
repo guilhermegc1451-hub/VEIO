@@ -26,7 +26,7 @@ App real (React + Vite + TypeScript) com banco e login no Supabase, publicado na
 - Grátis: 5 orçamentos por mês (limite conferido no servidor). Mensal R$ 49. Vitalício R$ 397.
 - Card de assinatura aparece pelo menos 5 vezes por dia para quem não paga (nunca no meio de um orçamento).
 - Pagamento por Links de Pagamento da Stripe; o plano só é liberado pela função `stripe-webhook` (Supabase), que confere a assinatura da Stripe.
-- Variáveis na Vercel: `VITE_STRIPE_LINK_MENSAL`, `VITE_STRIPE_LINK_VITALICIO`, `VITE_STRIPE_PORTAL` (todas públicas). Sem elas, os botões levam ao WhatsApp.
+- Links da Stripe já ficam em `src/lib/planos.ts` (são públicos). Podem ser trocados pelas variáveis `VITE_STRIPE_LINK_MENSAL`, `VITE_STRIPE_LINK_VITALICIO`, `VITE_STRIPE_PORTAL`.
 - Segredo no Supabase (Edge Functions → Secrets): `STRIPE_WEBHOOK_SECRET`. Nunca colocar chave secreta da Stripe na Vercel.
 - Aviso de cookies (só essenciais) e página /privacidade.
 
