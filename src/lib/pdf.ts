@@ -79,11 +79,15 @@ export async function gerarPdf({ empresa, orcamento: o, itens, pedras, servicos,
   doc.setFontSize(9.5);
   itens.forEach((it, k) => {
     const material = it.tipo === 'peca'
-      ? pedras.find((p) => p.id === it.pedra_id)?.nome ?? 'Pedra'
+      ? pedras.find((p) => p.id === it.pedra_id)?.nome ?? 'Material'
       : servicos.find((s) => s.id === it.servico_id)?.nome ?? 'Serviço';
     const un = servicos.find((s) => s.id === it.servico_id)?.unidade ?? 'un';
-    const medidas = it.tipo === 'peca' ? `${numero(it.comprimento_cm)} × ${numero(it.largura_cm)} cm` : '—';
-    const qtd = it.tipo === 'peca' ? `${numero(it.quantidade)} · ${numero(it.area_m2)} m2` : `${numero(it.quantidade)} ${sem2(UNIDADE_CURTA[un])}`;
+    const unP = it.unidade ?? 'm2';
+    const medidas = it.tipo !== 'peca' || unP === 'un' ? '—'
+      : unP === 'ml' ? `${numero(it.comprimento_cm)} cm` : `${numero(it.comprimento_cm)} × ${numero(it.largura_cm)} cm`;
+    const qtd = it.tipo === 'peca'
+      ? (unP === 'un' ? `${numero(it.quantidade)} un` : `${numero(it.quantidade)} · ${numero(it.area_m2)} ${unP === 'ml' ? 'm' : 'm2'}`)
+      : `${numero(it.quantidade)} ${sem2(UNIDADE_CURTA[un])}`;
     const linhasItem = doc.splitTextToSize(it.descricao, 44);
     const linhasMat = doc.splitTextToSize(material, 48);
     const alt = Math.max(linhasItem.length, linhasMat.length) * 4.4 + 4;

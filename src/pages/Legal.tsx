@@ -41,7 +41,7 @@ export function Termos() {
     <PaginaLegal titulo="Termos de uso">
       <section>
         <h2>1. O que é o VEIO</h2>
-        <p>O VEIO é um sistema online para marmorarias criarem orçamentos, enviarem ao cliente, acompanharem aprovações, pagamentos e fotos da obra. Ao criar uma conta, você concorda com estes termos, com a <a href="/privacidade">Política de privacidade</a> e com a <a href="/reembolso">Política de reembolso</a>.</p>
+        <p>O VEIO é um sistema online para empresas que vendem sob medida (marmorarias, vidraçarias, marcenarias, serralherias e outras) criarem orçamentos, enviarem ao cliente, acompanharem aprovações, pagamentos e fotos da obra. Ao criar uma conta, você concorda com estes termos, com a <a href="/privacidade">Política de privacidade</a> e com a <a href="/reembolso">Política de reembolso</a>.</p>
       </section>
       <section>
         <h2>2. Sua conta</h2>
@@ -89,7 +89,7 @@ export function Termos() {
       </section>
       <section>
         <h2>8. Exclusão da conta</h2>
-        <p>Você pode excluir sua conta quando quiser em Ajustes → “Excluir minha conta”. Todos os dados da marmoraria são apagados de forma definitiva.</p>
+        <p>Você pode excluir sua conta quando quiser em Ajustes → “Excluir minha conta”. Todos os dados da empresa são apagados de forma definitiva.</p>
       </section>
       <section>
         <h2>9. Mudanças nestes termos</h2>

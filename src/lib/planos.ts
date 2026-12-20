@@ -47,7 +47,7 @@ export function podeCriar(e: Empresa | null, usoMes: number) {
 export function linkPagamento(tipo: TipoPago, empresa: Empresa | null, email?: string) {
   const base = STRIPE[tipo];
   if (!base || !empresa) {
-    const texto = `Olá! Quero assinar o VEIO ${tipo === 'mensal' ? 'Mensal' : 'Vitalício'} para a ${empresa?.nome ?? 'minha marmoraria'}.`;
+    const texto = `Olá! Quero assinar o VEIO ${tipo === 'mensal' ? 'Mensal' : 'Vitalício'} para a ${empresa?.nome ?? 'minha empresa'}.`;
     return `https://wa.me/${WHATSAPP_VENDAS}?text=${encodeURIComponent(texto)}`;
   }
   const q = new URLSearchParams({ client_reference_id: empresa.id });

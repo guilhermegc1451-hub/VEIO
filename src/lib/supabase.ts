@@ -23,10 +23,10 @@ export type Status = 'rascunho' | 'enviado' | 'aprovado' | 'producao' | 'instala
 
 export interface Empresa {
   id: string; nome: string; telefone: string | null; cidade: string | null; documento: string | null;
-  validade_dias: number; plano: 'teste' | 'gratis' | 'mensal' | 'vitalicio' | 'basico' | 'pro' | 'bloqueado'; teste_ate: string; plano_ate: string | null;
+  validade_dias: number; plano: 'teste' | 'gratis' | 'mensal' | 'vitalicio' | 'basico' | 'pro' | 'bloqueado'; teste_ate: string; plano_ate: string | null; ramo: string;
   logo_path: string | null; cond_pagamento: string | null; prazo_entrega: string | null; garantia: string | null;
 }
-export interface Pedra { id: string; empresa_id: string; nome: string; tipo: string; preco_m2: number; ativo: boolean }
+export interface Pedra { id: string; empresa_id: string; nome: string; tipo: string; unidade: 'm2' | 'ml' | 'un'; preco_m2: number; ativo: boolean }
 export interface Servico { id: string; empresa_id: string; nome: string; unidade: Unidade; preco: number; ativo: boolean }
 export interface Cliente { id: string; empresa_id: string; nome: string; telefone: string | null; criado_em: string }
 export interface Orcamento {
@@ -38,7 +38,7 @@ export interface Orcamento {
 export interface Item {
   id: string; orcamento_id: string; ordem: number; tipo: 'peca' | 'servico'; descricao: string;
   pedra_id: string | null; servico_id: string | null; comprimento_cm: number | null; largura_cm: number | null;
-  quantidade: number; preco_unit: number; area_m2: number; subtotal: number;
+  quantidade: number; preco_unit: number; area_m2: number; subtotal: number; unidade?: string | null;
 }
 export interface Pagamento { id: string; orcamento_id: string; valor: number; forma: string; pago_em: string; observacao: string | null }
 
@@ -59,8 +59,9 @@ export function mensagemErro(e: unknown): string {
     [/ASSINATURA_ATIVA/, 'Cancele a assinatura Mensal antes de excluir a conta.'],
     [/CONFIRMACAO_INVALIDA/, 'Digite EXCLUIR para confirmar.'],
     [/LIMITE_GRATIS/, 'Você usou os 5 orçamentos grátis deste mês. Assine para continuar criando.'],
+    [/MEDIDA_INVALIDA/, 'Confira as medidas das peças.'],
     [/PLANO_EXPIRADO/, 'Esta conta está bloqueada. Fale com o suporte do VEIO.'],
-    [/VENCIDO/, 'Este orçamento passou da validade. Fale com a marmoraria para atualizar.'],
+    [/VENCIDO/, 'Este orçamento passou da validade. Fale com a empresa para atualizar.'],
     [/JA_RESPONDIDO/, 'Este orçamento já foi respondido.'],
     [/NOME_INVALIDO/, 'Digite seu nome para aprovar.'],
     [/NAO_ENCONTRADO/, 'Orçamento não encontrado.'],

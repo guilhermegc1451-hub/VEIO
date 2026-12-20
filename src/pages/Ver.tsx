@@ -6,6 +6,7 @@ import { planoAtivo, useDados } from '../lib/dados';
 import { compartilharOuBaixar, gerarPdf } from '../lib/pdf';
 import { comprimir } from '../lib/imagem';
 import { Botao, Campo, Folha, useAviso } from '../components/UI';
+import { descreverMedida } from '../lib/ramos';
 import { IcCamera, IcCheckCirc, IcCopiar, IcDinheiro, IcEditar, IcEnviar, IcLink, IcLixo, IcMais, IcOlho, IcPdf, IcVoltar } from '../components/Icones';
 
 const ORDEM: Status[] = ['rascunho', 'enviado', 'aprovado', 'producao', 'instalado', 'recusado'];
@@ -149,7 +150,7 @@ export function Ver({ id }: { id: string }) {
                 <span className="d">{i.descricao}{i.tipo === 'peca' && nome ? ` · ${nome}` : ''}</span>
                 <span className="v">{moeda(i.subtotal)}</span>
                 <span className="m">{i.tipo === 'peca'
-                  ? `${numero(i.comprimento_cm)} × ${numero(i.largura_cm)} cm × ${numero(i.quantidade)} = ${numero(i.area_m2)} m² a ${moeda(i.preco_unit)}/m²`
+                  ? descreverMedida(i, true)
                   : `${numero(i.quantidade)} ${UNIDADE_CURTA[un]} a ${moeda(i.preco_unit)}`}</span>
               </div>
             );
@@ -331,7 +332,7 @@ function Fotos({ empresaId, orcamentoId }: { empresaId: string; orcamentoId: str
         ))}
       </div>
       <input ref={input} type="file" accept="image/*" multiple hidden onChange={(e) => enviar(e.target.files)} />
-      <p className="sub">Medição, peça pronta, instalação. Só a sua marmoraria vê estas fotos.</p>
+      <p className="sub">Medição, peça pronta, instalação. Só a sua empresa vê estas fotos.</p>
       {aberta && (
         <Folha titulo="Foto da obra" fechar={() => setAberta(null)}>
           <img className="foto-grande" src={aberta.url} alt="Foto da obra" />

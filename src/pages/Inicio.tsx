@@ -4,6 +4,7 @@ import { moeda } from '../lib/formato';
 import { irPara } from '../lib/rota';
 import { planoAtivo, useDados } from '../lib/dados';
 import { LIMITE_GRATIS, mesAtual, situacao } from '../lib/planos';
+import { g, vocab } from '../lib/ramos';
 import { Vazio } from '../components/UI';
 import { Veios } from '../components/Veios';
 import { LinhaOrcamento } from '../components/LinhaOrcamento';
@@ -78,9 +79,9 @@ export function Inicio() {
       {semCatalogo ? (
         <div className="cartao entrar-2">
           <Vazio icone={<IcPedras />} titulo="Vamos começar pelo catálogo"
-            texto="Cadastre suas pedras com o preço do m² e os serviços (saia, furo de cuba…). Depois o VEIO calcula tudo sozinho."
+            texto={`Cadastre ${g(vocab(empresa?.ramo), 'seus', 'suas')} ${vocab(empresa?.ramo).materiais.toLowerCase()} com o preço (por m², metro ou unidade) e os serviços (${vocab(empresa?.ramo).exServicos}…). Depois o VEIO calcula tudo sozinho.`}
             acao={<div className="acoes-2" style={{ width: '100%', maxWidth: 380 }}>
-              <button className="btn btn-primario" onClick={() => irPara('/catalogo')}><IcPedras />Pedras</button>
+              <button className="btn btn-primario" onClick={() => irPara('/catalogo')}><IcPedras />{vocab(empresa?.ramo).materiais}</button>
               <button className="btn btn-secundario" onClick={() => irPara('/servicos')}><IcServicos />Serviços{servicos.length ? ` (${servicos.length})` : ''}</button>
             </div>} />
         </div>

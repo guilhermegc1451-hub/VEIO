@@ -4,6 +4,7 @@ import { data, formatarTelefone, linkWhatsApp, moeda, numero, UNIDADE_CURTA } fr
 import { iniciais } from '../lib/dados';
 import { Botao, Campo, Folha } from '../components/UI';
 import { Veios } from '../components/Veios';
+import { descreverMedida } from '../lib/ramos';
 import { IcAlerta, IcCheckCirc, IcEnviar } from '../components/Icones';
 
 interface Publico {
@@ -46,7 +47,7 @@ export function Publico({ token }: { token: string }) {
         <div className="auth-caixa" style={{ textAlign: 'center', justifyItems: 'center' }}>
           <IcAlerta width={40} height={40} />
           <h1>Orçamento não encontrado</h1>
-          <p className="sub">O link pode estar incompleto. Peça para a marmoraria enviar de novo.</p>
+          <p className="sub">O link pode estar incompleto. Peça para a empresa enviar de novo.</p>
         </div>
       </main>
     );
@@ -82,7 +83,7 @@ export function Publico({ token }: { token: string }) {
                 <span className="d">{i.descricao}{i.tipo === 'peca' && i.material ? ` · ${i.material}` : ''}</span>
                 <span className="v">{moeda(i.subtotal)}</span>
                 <span className="m">{i.tipo === 'peca'
-                  ? `${numero(i.comprimento_cm)} × ${numero(i.largura_cm)} cm${Number(i.quantidade) !== 1 ? ` × ${numero(i.quantidade)}` : ''} · ${numero(i.area_m2)} m²`
+                  ? descreverMedida(i)
                   : `${numero(i.quantidade)} ${UNIDADE_CURTA[i.unidade ?? 'un'] ?? ''}`}</span>
               </div>
             ))}
@@ -109,13 +110,13 @@ export function Publico({ token }: { token: string }) {
           {o.aprovado_em ? (
             <div className="alerta alerta-ok"><IcCheckCirc /><span>Orçamento aprovado por <strong>{o.aprovado_por}</strong> em {data(o.aprovado_em)}. A {o.empresa.nome} já foi avisada.</span></div>
           ) : o.vencido ? (
-            <div className="alerta alerta-aviso"><IcAlerta /><span>Este orçamento passou da validade. Fale com a marmoraria para atualizar os valores.</span></div>
+            <div className="alerta alerta-aviso"><IcAlerta /><span>Este orçamento passou da validade. Fale com a empresa para atualizar os valores.</span></div>
           ) : !podeAprovar ? (
             <div className="alerta alerta-info"><IcAlerta /><span>Este orçamento já foi respondido.</span></div>
           ) : (
             <button className="btn btn-ok btn-bloco" style={{ minHeight: 56, fontSize: '1rem' }} onClick={() => { setErro(''); setAprovar(true); }}><IcCheckCirc />Aprovar orçamento</button>
           )}
-          {zap && <a className="btn btn-secundario btn-bloco" href={zap} target="_blank" rel="noopener noreferrer"><IcEnviar />Falar com a marmoraria</a>}
+          {zap && <a className="btn btn-secundario btn-bloco" href={zap} target="_blank" rel="noopener noreferrer"><IcEnviar />Falar com a empresa</a>}
         </section>
 
         <p className="publico-rodape">Orçamento feito com <strong>VEIO</strong></p>

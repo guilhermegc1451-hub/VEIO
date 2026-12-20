@@ -4,16 +4,16 @@ import { formatarTelefone, lerNumero, moeda, numero, soDigitos, telefoneValido, 
 import { irPara } from '../lib/rota';
 import { planoAtivo, useDados } from '../lib/dados';
 import { LIMITE_GRATIS, podeCriar } from '../lib/planos';
+import { OUTRA_PECA, g, medidaPeca, unidadeCurta, vocab } from '../lib/ramos';
 import { Botao, Campo, Vazio, useAviso } from '../components/UI';
 import { IcAlerta, IcLixo, IcMais, IcPedras, IcVoltar } from '../components/Icones';
 
-const PECAS = ['Bancada', 'Pia', 'Lavatório', 'Soleira', 'Peitoril', 'Degrau', 'Espelho', 'Rodapé', 'Nicho', 'Tampo', 'Outra peça'];
 
 interface PecaForm { k: number; peca: string; livre: string; pedra_id: string; comp: string; larg: string; qtd: string }
 interface ServForm { k: number; servico_id: string; qtd: string }
 
 let seq = 1;
-const novaPeca = (pedra = ''): PecaForm => ({ k: seq++, peca: 'Bancada', livre: '', pedra_id: pedra, comp: '', larg: '', qtd: '1' });
+const novaPeca = (pedra = '', peca = OUTRA_PECA): PecaForm => ({ k: seq++, peca, livre: '', pedra_id: pedra, comp: '', larg: '', qtd: '1' });
 const novoServ = (id = ''): ServForm => ({ k: seq++, servico_id: id, qtd: '1' });
 const txt = (n: number | null | undefined) => (n === null || n === undefined ? '' : String(n).replace('.', ','));
 
@@ -22,6 +22,9 @@ export function Editor({ id, clienteId }: { id?: string; clienteId?: string }) {
   const avisar = useAviso();
   const pedrasAtivas = pedras.filter((p) => p.ativo);
   const servAtivos = servicos.filter((s) => s.ativo);
+  const vc = vocab(empresa?.ramo);
+  const PECAS = [...vc.pecas, OUTRA_PECA];
+  const unDe = (pedraId: string) => pedras.find((x) => x.id === pedraId)?.unidade ?? 'm2';
 
   const [carregando, setCarregando] = useState(Boolean(id));
   const [cliente, setCliente] = useState('');
@@ -34,7 +37,7 @@ export function Editor({ id, clienteId }: { id?: string; clienteId?: string }) {
   const [cond, setCond] = useState(empresa?.cond_pagamento ?? '');
   const [prazo, setPrazo] = useState(empresa?.prazo_entrega ?? '');
   const [garantia, setGarantia] = useState(empresa?.garantia ?? '');
-  const [pecas, setPecas] = useState<PecaForm[]>(() => [novaPeca(pedrasAtivas[0]?.id ?? '')]);
+  const [pecas, setPecas] = useState<PecaForm[]>(() => [novaPeca(pedrasAtivas[0]?.id ?? '', vocab(empresa?.ramo).pecas[0])]);
   const [servs, setServs] = useState<ServForm[]>([]);
   const [erros, setErros] = useState<Record<string, string>>({});
   const [salvando, setSalvando] = useState(false);
@@ -73,7 +76,7 @@ export function Editor({ id, clienteId }: { id?: string; clienteId?: string }) {
       setDesconto(Number(orc.desconto) ? txt(orc.desconto) : ''); setValidade(String(orc.validade_dias));
       const itens = (i.data ?? []) as Item[];
       setPecas(itens.filter((x) => x.tipo === 'peca').map((x) => ({
-        k: seq++, peca: PECAS.includes(x.descricao) ? x.descricao : 'Outra peça', livre: PECAS.includes(x.descricao) ? '' : x.descricao,
+        k: seq++, peca: PECAS.includes(x.descricao) ? x.descricao : OUTRA_PECA, livre: PECAS.includes(x.descricao) ? '' : x.descricao,
         pedra_id: x.pedra_id ?? '', comp: txt(x.comprimento_cm), larg: txt(x.largura_cm), qtd: txt(x.quantidade),
       })));
       setServs(itens.filter((x) => x.tipo === 'servico').map((x) => ({ k: seq++, servico_id: x.servico_id ?? '', qtd: txt(x.quantidade) })));
@@ -94,8 +97,8 @@ export function Editor({ id, clienteId }: { id?: string; clienteId?: string }) {
     const linhasP = pecas.map((p) => {
       const pedra = pedras.find((x) => x.id === p.pedra_id);
       const c = lerNumero(p.comp), l = lerNumero(p.larg), q = lerNumero(p.qtd);
-      const area = c > 0 && l > 0 && q > 0 ? (c / 100) * (l / 100) * q : 0;
-      return { area, valor: pedra ? Math.round(area * pedra.preco_m2 * 100) / 100 : 0 };
+      const area = medidaPeca(pedra?.unidade, c, l, q);
+      return { area, un: unidadeCurta(pedra?.unidade), valor: pedra ? Math.round(area * pedra.preco_m2 * 100) / 100 : 0 };
     });
     const linhasS = servs.map((s) => {
       const sv = servicos.find((x) => x.id === s.servico_id);
@@ -116,9 +119,10 @@ export function Editor({ id, clienteId }: { id?: string; clienteId?: string }) {
     if (!telefoneValido(tel)) er.tel = 'Telefone com DDD, só números.';
     pecas.forEach((p) => {
       const c = lerNumero(p.comp), l = lerNumero(p.larg), q = lerNumero(p.qtd);
-      if (!p.pedra_id) er[`p${p.k}pedra`] = 'Escolha a pedra.';
-      if (!(c > 0 && c <= 2000)) er[`p${p.k}comp`] = p.comp.trim() ? 'Até 2000 cm.' : 'Obrigatório.';
-      if (!(l > 0 && l <= 2000)) er[`p${p.k}larg`] = p.larg.trim() ? 'Até 2000 cm.' : 'Obrigatório.';
+      const un = unDe(p.pedra_id);
+      if (!p.pedra_id) er[`p${p.k}pedra`] = `Escolha ${g(vc, 'o', 'a')} ${vc.material.toLowerCase()}.`;
+      if (un !== 'un' && !(c > 0 && c <= 2000)) er[`p${p.k}comp`] = p.comp.trim() ? 'Até 2000 cm.' : 'Obrigatório.';
+      if (un === 'm2' && !(l > 0 && l <= 2000)) er[`p${p.k}larg`] = p.larg.trim() ? 'Até 2000 cm.' : 'Obrigatório.';
       if (!(q > 0 && q <= 10000)) er[`p${p.k}qtd`] = 'Qtd. inválida.';
       if (p.peca === 'Outra peça' && !p.livre.trim()) er[`p${p.k}livre`] = 'Diga qual é a peça.';
     });
@@ -148,8 +152,11 @@ export function Editor({ id, clienteId }: { id?: string; clienteId?: string }) {
       validade_dias: v,
       itens: [
         ...pecas.map((p) => ({
-          tipo: 'peca', descricao: (p.peca === 'Outra peça' ? p.livre.trim() : p.peca).slice(0, 120),
-          pedra_id: p.pedra_id, comprimento_cm: lerNumero(p.comp), largura_cm: lerNumero(p.larg), quantidade: lerNumero(p.qtd),
+          tipo: 'peca', descricao: (p.peca === OUTRA_PECA ? p.livre.trim() : p.peca).slice(0, 120),
+          pedra_id: p.pedra_id,
+          comprimento_cm: unDe(p.pedra_id) === 'un' ? '' : lerNumero(p.comp),
+          largura_cm: unDe(p.pedra_id) === 'm2' ? lerNumero(p.larg) : '',
+          quantidade: lerNumero(p.qtd),
         })),
         ...servs.map((s) => ({
           tipo: 'servico', descricao: (servicos.find((x) => x.id === s.servico_id)?.nome ?? 'Serviço').slice(0, 120),
@@ -178,8 +185,8 @@ export function Editor({ id, clienteId }: { id?: string; clienteId?: string }) {
   }
   if (pedrasAtivas.length === 0 && !id) {
     return (
-      <Vazio icone={<IcPedras />} titulo="Cadastre uma pedra primeiro" texto="O orçamento usa o preço do m² das suas pedras."
-        acao={<button className="btn btn-primario" onClick={() => irPara('/pedras')}><IcMais />Cadastrar pedras</button>} />
+      <Vazio icone={<IcPedras />} titulo={`Cadastre ${g(vc, 'seus', 'suas')} ${vc.materiais.toLowerCase()} primeiro`} texto={`O orçamento usa o preço que você cadastra para cada ${vc.material.toLowerCase()} (por m², metro ou unidade).`}
+        acao={<button className="btn btn-primario" onClick={() => irPara('/catalogo')}><IcMais />Cadastrar {vc.materiais.toLowerCase()}</button>} />
     );
   }
   if (carregando) return <div className="lista">{[0, 1, 2].map((i) => <div key={i} className="esqueleto" />)}</div>;
@@ -211,7 +218,7 @@ export function Editor({ id, clienteId }: { id?: string; clienteId?: string }) {
 
       <section className="secao entrar-2" aria-labelledby="t-pecas">
         <div className="secao-cab">
-          <h2 className="rotulo" id="t-pecas">Peças de pedra</h2>
+          <h2 className="rotulo" id="t-pecas">Peças e {vc.materiais.toLowerCase()}</h2>
           <span className="sub" style={{ color: 'var(--ink-3)', fontSize: '0.8125rem' }}>Medidas em cm</span>
         </div>
         {pecas.map((p, i) => (
@@ -228,7 +235,7 @@ export function Editor({ id, clienteId }: { id?: string; clienteId?: string }) {
                 </select>
               </div>
               <div className="campo">
-                <label htmlFor={`pedra-${p.k}`}>Pedra</label>
+                <label htmlFor={`pedra-${p.k}`}>{vc.material}</label>
                 <select id={`pedra-${p.k}`} className="entrada" value={p.pedra_id} onChange={(e) => mudarPeca(p.k, 'pedra_id', e.target.value)} aria-invalid={erros[`p${p.k}pedra`] ? true : undefined}>
                   <option value="">Escolha…</option>
                   {pedras.filter((x) => x.ativo || x.id === p.pedra_id).map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}
@@ -236,28 +243,33 @@ export function Editor({ id, clienteId }: { id?: string; clienteId?: string }) {
                 {erros[`p${p.k}pedra`] && <span className="erro">{erros[`p${p.k}pedra`]}</span>}
               </div>
             </div>
-            {p.peca === 'Outra peça' && (
+            {p.peca === OUTRA_PECA && (
               <Campo rotulo="Qual peça?" value={p.livre} onChange={(e) => mudarPeca(p.k, 'livre', e.target.value)} erro={erros[`p${p.k}livre`]} maxLength={120} />
             )}
-            <div className="grade-3">
-              <Campo rotulo="Compr." inputMode="decimal" value={p.comp} onChange={(e) => mudarPeca(p.k, 'comp', e.target.value)} erro={erros[`p${p.k}comp`]} placeholder="200" maxLength={8} />
-              <Campo rotulo="Largura" inputMode="decimal" value={p.larg} onChange={(e) => mudarPeca(p.k, 'larg', e.target.value)} erro={erros[`p${p.k}larg`]} placeholder="60" maxLength={8} />
-              <Campo rotulo="Qtd." inputMode="decimal" value={p.qtd} onChange={(e) => mudarPeca(p.k, 'qtd', e.target.value)} erro={erros[`p${p.k}qtd`]} maxLength={6} />
-            </div>
+            {(() => {
+              const un = unDe(p.pedra_id);
+              return (
+                <div className={un === 'm2' ? 'grade-3' : un === 'ml' ? 'grade-2' : 'grade-1'}>
+                  {un !== 'un' && <Campo rotulo={un === 'ml' ? 'Compr. (cm)' : 'Compr.'} inputMode="decimal" value={p.comp} onChange={(e) => mudarPeca(p.k, 'comp', e.target.value)} erro={erros[`p${p.k}comp`]} placeholder="200" maxLength={8} />}
+                  {un === 'm2' && <Campo rotulo="Largura" inputMode="decimal" value={p.larg} onChange={(e) => mudarPeca(p.k, 'larg', e.target.value)} erro={erros[`p${p.k}larg`]} placeholder="60" maxLength={8} />}
+                  <Campo rotulo={un === 'un' ? 'Quantidade' : 'Qtd.'} inputMode="decimal" value={p.qtd} onChange={(e) => mudarPeca(p.k, 'qtd', e.target.value)} erro={erros[`p${p.k}qtd`]} maxLength={6} />
+                </div>
+              );
+            })()}
             <div className="item-calc" aria-live="polite">
-              <span>{numero(calc.linhasP[i]?.area)} m²</span>
+              <span>{numero(calc.linhasP[i]?.area)} {calc.linhasP[i]?.un}</span>
               <strong>{moeda(calc.linhasP[i]?.valor)}</strong>
             </div>
           </div>
         ))}
-        <button className="btn btn-secundario" onClick={() => { setSujo(true); setPecas((l) => [...l, novaPeca(l[l.length - 1]?.pedra_id ?? pedrasAtivas[0]?.id ?? '')]); }}><IcMais />Adicionar peça</button>
+        <button className="btn btn-secundario" onClick={() => { setSujo(true); setPecas((l) => [...l, novaPeca(l[l.length - 1]?.pedra_id ?? pedrasAtivas[0]?.id ?? '', vc.pecas[0])]); }}><IcMais />Adicionar peça</button>
       </section>
 
       <section className="secao entrar-3" aria-labelledby="t-serv">
         <div className="secao-cab"><h2 className="rotulo" id="t-serv">Acabamentos e serviços</h2></div>
         {servAtivos.length === 0 && servs.length === 0 ? (
           <div className="cartao" style={{ color: 'var(--ink-2)', fontSize: '0.875rem' }}>
-            Cadastre saia, rodobanca, furo de cuba e outros em <button className="link" onClick={() => irPara('/servicos')}>Serviços</button>.
+            Cadastre {vc.exServicos} e outros em <button className="link" onClick={() => irPara('/servicos')}>Serviços</button>.
           </div>
         ) : (
           <>

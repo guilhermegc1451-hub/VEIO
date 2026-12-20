@@ -4,6 +4,7 @@ import { avaliarSenha, data, formatarTelefone, soDigitos, telefoneValido } from 
 import { useDados } from '../lib/dados';
 import { LIMITE_GRATIS, STRIPE, mesAtual, situacao } from '../lib/planos';
 import { irPara } from '../lib/rota';
+import { RAMOS, type Ramo } from '../lib/ramos';
 import { useTema, type Tema } from '../lib/tema';
 import { prepararLogo } from '../lib/imagem';
 import { Botao, Campo, CampoSenha, Folha, useAviso } from '../components/UI';
@@ -21,6 +22,7 @@ export function Ajustes() {
   const [cidade, setCidade] = useState(empresa?.cidade ?? '');
   const [doc, setDoc] = useState(empresa?.documento ?? '');
   const [validade, setValidade] = useState(String(empresa?.validade_dias ?? 7));
+  const [ramo, setRamo] = useState<Ramo>((empresa?.ramo as Ramo) ?? 'outro');
   const [cond, setCond] = useState(empresa?.cond_pagamento ?? '');
   const [prazo, setPrazo] = useState(empresa?.prazo_entrega ?? '');
   const [garantia, setGarantia] = useState(empresa?.garantia ?? '');
@@ -51,7 +53,7 @@ export function Ajustes() {
 
   async function salvarDados() {
     const er: Record<string, string> = {};
-    if (nome.trim().length < 2) er.nome = 'Digite o nome da marmoraria.';
+    if (nome.trim().length < 2) er.nome = 'Digite o nome da empresa.';
     if (!telefoneValido(tel)) er.tel = 'Telefone com DDD.';
     const d = soDigitos(doc);
     if (d && !(d.length === 11 || d.length === 14)) er.doc = 'CPF (11) ou CNPJ (14 números).';
@@ -59,7 +61,7 @@ export function Ajustes() {
     if (!(v >= 1 && v <= 90)) er.validade = 'De 1 a 90 dias.';
     setErros(er);
     if (Object.keys(er).length) return;
-    await atualizar({ nome: nome.trim().slice(0, 120), telefone: soDigitos(tel) || null, cidade: cidade.trim().slice(0, 80) || null, documento: d || null, validade_dias: v }, 'dados', 'Dados salvos. Eles aparecem no PDF.');
+    await atualizar({ nome: nome.trim().slice(0, 120), telefone: soDigitos(tel) || null, cidade: cidade.trim().slice(0, 80) || null, documento: d || null, validade_dias: v, ramo }, 'dados', 'Dados salvos. Eles aparecem no PDF.');
   }
 
   async function enviarLogo(arquivo: File | undefined) {
@@ -154,9 +156,9 @@ export function Ajustes() {
         <h2 className="rotulo" id="t-marca">Sua marca</h2>
         <div className="cartao pilha">
           <div className="logo-linha">
-            <div className="logo-prev">{logo ? <img src={logo} alt="Logo da marmoraria" /> : <IcImagem width={28} height={28} />}</div>
+            <div className="logo-prev">{logo ? <img src={logo} alt="Logo da empresa" /> : <IcImagem width={28} height={28} />}</div>
             <div className="pilha-p" style={{ flex: 1 }}>
-              <p style={{ fontWeight: 600 }}>Logo da marmoraria</p>
+              <p style={{ fontWeight: 600 }}>Logo da empresa</p>
               <p className="sub">Aparece no PDF e na página que o cliente abre. JPG ou PNG.</p>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 <Botao className="btn btn-secundario btn-pequeno" carregando={salvando === 'logo'} onClick={() => inputLogo.current?.click()}>{logo ? 'Trocar logo' : 'Enviar logo'}</Botao>
@@ -169,9 +171,15 @@ export function Ajustes() {
       </section>
 
       <section className="secao entrar-2" aria-labelledby="t-emp">
-        <h2 className="rotulo" id="t-emp">Dados da marmoraria</h2>
+        <h2 className="rotulo" id="t-emp">Dados da empresa</h2>
         <form className="cartao pilha" onSubmit={(e) => { e.preventDefault(); salvarDados(); }} noValidate>
           <Campo rotulo="Nome" value={nome} onChange={(e) => setNome(e.target.value)} erro={erros.nome} maxLength={120} autoComplete="organization" />
+          <div className="campo">
+            <label htmlFor="ramo-emp">Ramo</label>
+            <select id="ramo-emp" className="entrada" value={ramo} onChange={(e) => setRamo(e.target.value as Ramo)}>
+              {RAMOS.map((r) => <option key={r.id} value={r.id}>{r.nome}</option>)}
+            </select>
+          </div>
           <Campo rotulo="WhatsApp / telefone" type="tel" inputMode="tel" value={tel} onChange={(e) => setTel(e.target.value)} erro={erros.tel} maxLength={20} placeholder="(11) 99999-9999" />
           <div className="grade-2">
             <Campo rotulo="Cidade" value={cidade} onChange={(e) => setCidade(e.target.value)} maxLength={80} autoComplete="address-level2" />
@@ -229,7 +237,7 @@ export function Ajustes() {
             </div>
           ) : (
             <form className="pilha" onSubmit={(e) => { e.preventDefault(); excluirConta(); }} noValidate>
-              <div className="alerta alerta-erro" role="alert"><IcAlerta /><span>Isso apaga para sempre a marmoraria, orçamentos, clientes, pagamentos, fotos, logo e o seu login. Não dá para desfazer.</span></div>
+              <div className="alerta alerta-erro" role="alert"><IcAlerta /><span>Isso apaga para sempre a empresa, orçamentos, clientes, pagamentos, fotos, logo e o seu login. Não dá para desfazer.</span></div>
               {sit.tipo === 'vitalicio' && <p className="sub">O plano Vitalício também será perdido.</p>}
               <Campo rotulo="Digite EXCLUIR para confirmar" value={confirmacao} onChange={(e) => setConfirmacao(e.target.value)} autoComplete="off" autoCapitalize="characters" />
               <Botao type="submit" carregando={excluindo} disabled={confirmacao.trim().toUpperCase() !== 'EXCLUIR'} className="btn btn-perigo btn-bloco">Excluir tudo definitivamente</Botao>

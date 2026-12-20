@@ -7,19 +7,19 @@ export function Privacidade() {
     <PaginaLegal titulo="Privacidade e cookies">
       <section>
         <h2>O que é o VEIO</h2>
-        <p>O VEIO é um sistema de orçamentos para marmorarias. Esta página explica quais dados usamos, por quê e como você controla isso, conforme a Lei Geral de Proteção de Dados (LGPD).</p>
+        <p>O VEIO é um sistema de orçamentos para empresas que vendem sob medida. Esta página explica quais dados usamos, por quê e como você controla isso, conforme a Lei Geral de Proteção de Dados (LGPD).</p>
         <p><strong>Responsável pelos dados da conta (controlador):</strong> VEIO. <strong>Encarregado de dados:</strong> atendimento VEIO, pelo <a href={WHATS} target="_blank" rel="noopener noreferrer">WhatsApp</a>.</p>
-        <p>Nos dados dos clientes cadastrados pela marmoraria, a marmoraria é a controladora e o VEIO atua como operador, tratando esses dados só para prestar o serviço.</p>
+        <p>Nos dados dos clientes cadastrados pela empresa, a empresa é a controladora e o VEIO atua como operador, tratando esses dados só para prestar o serviço.</p>
       </section>
 
       <section>
         <h2>Dados que guardamos</h2>
         <ul>
-          <li><strong>Sua conta:</strong> e-mail, senha (guardada criptografada, nunca em texto) e nome da marmoraria.</li>
-          <li><strong>O que você cadastra:</strong> pedras, serviços, orçamentos, clientes, pagamentos, fotos da obra e a logo.</li>
+          <li><strong>Sua conta:</strong> e-mail, senha (guardada criptografada, nunca em texto) e nome e ramo da empresa.</li>
+          <li><strong>O que você cadastra:</strong> materiais, serviços, orçamentos, clientes, pagamentos, fotos da obra e a logo.</li>
           <li><strong>Assinatura:</strong> plano e identificação do cliente na Stripe. Os dados do cartão ficam só na Stripe; o VEIO não vê nem guarda.</li>
         </ul>
-        <p>Os dados dos clientes da marmoraria pertencem à marmoraria. O VEIO só guarda e mostra essas informações para quem tem acesso à conta, e para o cliente final apenas o orçamento do link enviado a ele.</p>
+        <p>Os dados dos clientes da empresa pertencem à empresa. O VEIO só guarda e mostra essas informações para quem tem acesso à conta, e para o cliente final apenas o orçamento do link enviado a ele.</p>
       </section>
 
       <section>

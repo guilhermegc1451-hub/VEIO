@@ -6,17 +6,7 @@ import { AbasCatalogo } from './Catalogo';
 import { Botao, Campo, Folha, Vazio, useAviso } from '../components/UI';
 import { IcMais, IcServicos } from '../components/Icones';
 
-// Só nomes e unidades comuns — o preço é sempre o da marmoraria.
-const SUGESTOES: { nome: string; unidade: Unidade }[] = [
-  { nome: 'Saia', unidade: 'm' },
-  { nome: 'Rodobanca', unidade: 'm' },
-  { nome: 'Acabamento de borda', unidade: 'm' },
-  { nome: 'Furo de cuba', unidade: 'un' },
-  { nome: 'Recorte de cooktop', unidade: 'un' },
-  { nome: 'Furo de torneira', unidade: 'un' },
-  { nome: 'Instalação', unidade: 'un' },
-  { nome: 'Frete', unidade: 'un' },
-];
+import { sugestoesServicos } from '../lib/ramos';
 
 export function Servicos() {
   const { empresa, servicos, recarregar } = useDados();
@@ -62,7 +52,8 @@ export function Servicos() {
     setEditando(null);
   }
 
-  const faltando = SUGESTOES.filter((s) => !servicos.some((x) => x.nome.toLowerCase() === s.nome.toLowerCase()));
+  // Só nomes e unidades comuns do ramo — o preço é sempre o da empresa.
+  const faltando = (sugestoesServicos(empresa?.ramo) as { nome: string; unidade: Unidade }[]).filter((s) => !servicos.some((x) => x.nome.toLowerCase() === s.nome.toLowerCase()));
 
   return (
     <>

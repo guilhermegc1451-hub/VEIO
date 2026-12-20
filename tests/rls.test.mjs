@@ -16,7 +16,7 @@ await db.exec(`
   grant usage on schema public, auth to anon, authenticated;
   grant execute on function auth.uid() to anon, authenticated;
 `);
-for (const f of ['001_veio_schema.sql', '002_funcoes_privadas.sql', '003_ferramentas.sql', '005_planos.sql', '006_excluir_conta.sql', '007_reembolso.sql'])
+for (const f of ['001_veio_schema.sql', '002_funcoes_privadas.sql', '003_ferramentas.sql', '005_planos.sql', '006_excluir_conta.sql', '007_reembolso.sql', '008_ramos.sql'])
   await db.exec(readFileSync(new URL('../supabase/migrations/' + f, import.meta.url), 'utf8'));
 
 const A = '11111111-1111-1111-1111-111111111111';
@@ -150,6 +150,32 @@ ok(await stripe('evt_6', 'customer.subscription.deleted', { id: 'sub_b' }) === '
 ok(await stripe('evt_7', 'charge.refunded', { refunded: false, customer: 'cus_b', invoice: null }) === 'ignorado', 'Reembolso parcial não mexe no plano');
 ok(await stripe('evt_8', 'charge.refunded', { refunded: true, customer: 'cus_b', invoice: null }) === 'reembolsado' && (await db.query('select plano from empresas where id = $1', [idB])).rows[0].plano === 'gratis', 'Reembolso total do Vitalício volta para o Grátis');
 
+
+// ===== 008: ramos e unidades =====
+ok((await db.query("select conname from pg_constraint where conname = 'orcamento_itens_check'")).rows.length === 1, 'Regra de itens foi trocada (nome confere)');
+await db.query(`insert into auth.users (id, raw_user_meta_data) values ('33333333-3333-3333-3333-333333333333', '{"empresa":"Vidraçaria C","ramo":"vidracaria"}'), ('44444444-4444-4444-4444-444444444444', '{"empresa":"X","ramo":"hacker"}')`);
+ok((await db.query("select e.ramo from empresas e join membros m on m.empresa_id = e.id where m.user_id = '33333333-3333-3333-3333-333333333333'")).rows[0].ramo === 'vidracaria', 'Cadastro guarda o ramo escolhido');
+ok((await db.query("select e.ramo from empresas e join membros m on m.empresa_id = e.id where m.user_id = '44444444-4444-4444-4444-444444444444'")).rows[0].ramo === 'outro', 'Ramo inválido no cadastro vira "outro"');
+ok(await como(B, () => falha(() => db.query(`update empresas set ramo = 'xyz' where id = $1`, [idB]))), 'Ramo inválido é recusado');
+ok(!(await erroDe(() => como(B, () => db.query(`update empresas set ramo = 'marcenaria' where id = $1`, [idB])))), 'Empresa pode trocar o próprio ramo');
+const mlId = (await como(B, () => db.query(`insert into pedras (empresa_id, nome, tipo, unidade, preco_m2) values ($1, 'Rodapé', 'MDF', 'ml', 30) returning id`, [idB]))).rows[0].id;
+const unId = (await como(B, () => db.query(`insert into pedras (empresa_id, nome, tipo, unidade, preco_m2) values ($1, 'Puxador', '', 'un', 12.5) returning id`, [idB]))).rows[0].id;
+const m2Id = (await como(B, () => db.query(`insert into pedras (empresa_id, nome, tipo, unidade, preco_m2) values ($1, 'Vidro 8mm', 'Temperado', 'm2', 200) returning id`, [idB]))).rows[0].id;
+await db.query(`update empresas set plano = 'vitalicio' where id = $1`, [idB]);
+const orcU = (await como(B, () => db.query('select salvar_orcamento($1::jsonb) as id', [JSON.stringify({ empresa_id: idB, cliente_nome: 'Cliente U', itens: [
+  { tipo: 'peca', descricao: 'Rodapé sala', pedra_id: mlId, comprimento_cm: 250, quantidade: 2 },
+  { tipo: 'peca', descricao: 'Puxadores', pedra_id: unId, quantidade: 4, comprimento_cm: 99, largura_cm: 99 },
+  { tipo: 'peca', descricao: 'Box', pedra_id: m2Id, comprimento_cm: 100, largura_cm: 190, quantidade: 1 },
+] })]))).rows[0].id;
+const itU = (await db.query('select descricao, unidade, area_m2, subtotal, comprimento_cm, largura_cm from orcamento_itens where orcamento_id = $1 order by ordem', [orcU])).rows;
+ok(itU[0].unidade === 'ml' && Number(itU[0].area_m2) === 5 && Number(itU[0].subtotal) === 150, 'Metro linear: 2,5 m × 2 × R$ 30 = R$ 150');
+ok(itU[1].unidade === 'un' && Number(itU[1].subtotal) === 50 && itU[1].comprimento_cm === null, 'Unidade: 4 × R$ 12,50 = R$ 50 (medidas ignoradas)');
+ok(itU[2].unidade === 'm2' && Number(itU[2].subtotal) === 380, 'm²: 1 × 1,9 m × R$ 200 = R$ 380');
+ok(Number((await db.query('select total from orcamentos where id = $1', [orcU])).rows[0].total) === 580, 'Total soma as três unidades');
+ok((await erroDe(() => como(B, () => db.query('select salvar_orcamento($1::jsonb)', [JSON.stringify({ empresa_id: idB, cliente_nome: 'Y', itens: [{ tipo: 'peca', descricao: 'Box', pedra_id: m2Id, comprimento_cm: 100, quantidade: 1 }] })])))).includes('MEDIDA_INVALIDA'), 'm² sem largura é recusado');
+const tokU = (await db.query('select token_publico from orcamentos where id = $1', [orcU])).rows[0].token_publico;
+const pubU = (await como(null, () => db.query('select orcamento_publico($1) as j', [tokU]))).rows[0].j;
+ok(pubU.itens.map((i) => i.unidade).join(',') === 'ml,un,m2' && pubU.empresa.ramo === 'marcenaria', 'Link público mostra a unidade de cada item');
 
 // ===== 006: excluir conta =====
 ok(await como(null, () => falha(() => db.query("select excluir_minha_conta('EXCLUIR')"))), 'Visitante não exclui conta de ninguém');

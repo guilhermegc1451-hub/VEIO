@@ -39,12 +39,12 @@ App real (React + Vite + TypeScript) com banco e login no Supabase, publicado na
 - **Login PKCE**, senha forte (8+ com letra e número), trava após 5 tentativas erradas.
 - **Cabeçalhos de segurança** (vercel.json): CSP, HSTS, anti-iframe, nosniff, Referrer e Permissions Policy.
 - Só a chave pública do Supabase vai para o navegador. **Nunca** coloque a `service_role` na Vercel.
-- 62 testes automáticos de segurança: `npm run test:seguranca`
+- 74 testes automáticos de segurança: `npm run test:seguranca`
 - Link do cliente: código aleatório de 122 bits; mostra só o necessário; não deixa forjar aprovação pelo painel.
 - Fotos privadas (só a marmoraria vê); logos sem SVG; limites de tamanho e formato no servidor.
 
 ## Como colocar no ar
-1. **Supabase** → crie um projeto → SQL Editor → rode os arquivos de `supabase/migrations/` em ordem (001 a 007).
+1. **Supabase** → crie um projeto → SQL Editor → rode os arquivos de `supabase/migrations/` em ordem (001 a 008).
 2. **Supabase → Authentication:**
    - Providers → Email: deixe "Confirm email" ligado.
    - Password: mínimo 8 caracteres, exigir letras e números.

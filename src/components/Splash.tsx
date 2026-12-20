@@ -10,7 +10,7 @@ export function Splash({ saindo }: { saindo: boolean }) {
           </svg>
         </div>
         <div className="splash-barra" aria-hidden="true"><span /></div>
-        <p className="splash-texto">Orçamento de marmoraria em 1 minuto</p>
+        <p className="splash-texto">Orçamento sob medida, do jeito profissional</p>
       </div>
     </div>
   );

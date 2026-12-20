@@ -1,6 +1,7 @@
 import { LinksLegais } from './Legal';
 import { useEffect, useState, type FormEvent } from 'react';
 import { supabase, mensagemErro } from '../lib/supabase';
+import { RAMOS, type Ramo } from '../lib/ramos';
 import { avaliarSenha, emailValido } from '../lib/formato';
 import { Botao, Campo, CampoSenha } from '../components/UI';
 import { IcAlerta, IcEmail, IcOk } from '../components/Icones';
@@ -14,6 +15,7 @@ export function Auth({ recuperacao, aoTrocarSenha }: { recuperacao?: boolean; ao
   const [senha, setSenha] = useState('');
   const [senha2, setSenha2] = useState('');
   const [empresa, setEmpresa] = useState('');
+  const [ramo, setRamo] = useState<Ramo | ''>('');
   const [erros, setErros] = useState<Record<string, string>>({});
   const [erroGeral, setErroGeral] = useState('');
   const [okMsg, setOkMsg] = useState('');
@@ -44,7 +46,8 @@ export function Auth({ recuperacao, aoTrocarSenha }: { recuperacao?: boolean; ao
       if (!avaliarSenha(senha).valida) er.senha = 'A senha precisa de 8 caracteres, com letra e número.';
       if (senha !== senha2) er.senha2 = 'As senhas não são iguais.';
     }
-    if (modo === 'criar' && empresa.trim().length < 2) er.empresa = 'Digite o nome da marmoraria.';
+    if (modo === 'criar' && empresa.trim().length < 2) er.empresa = 'Digite o nome da empresa.';
+    if (modo === 'criar' && !ramo) er.ramo = 'Escolha o ramo da empresa.';
     setErros(er);
     if (Object.keys(er).length) return;
     if (espera > 0) return;
@@ -63,7 +66,7 @@ export function Auth({ recuperacao, aoTrocarSenha }: { recuperacao?: boolean; ao
         const { data, error } = await supabase.auth.signUp({
           email: email.trim(),
           password: senha,
-          options: { data: { empresa: empresa.trim().slice(0, 120) }, emailRedirectTo: location.origin },
+          options: { data: { empresa: empresa.trim().slice(0, 120), ramo }, emailRedirectTo: location.origin },
         });
         if (error) throw error;
         if (!data.session) trocar('confira-email');
@@ -86,7 +89,7 @@ export function Auth({ recuperacao, aoTrocarSenha }: { recuperacao?: boolean; ao
   }
 
   const titulos: Record<Modo, [string, string]> = {
-    entrar: ['Entrar', 'Acesse os orçamentos da sua marmoraria.'],
+    entrar: ['Entrar', 'Acesse os orçamentos da sua empresa.'],
     criar: ['Criar conta', '14 dias grátis. Sem cartão de crédito.'],
     esqueci: ['Esqueci a senha', 'Enviamos um link para você criar uma nova.'],
     'nova-senha': ['Nova senha', 'Escolha uma senha forte para sua conta.'],
@@ -98,11 +101,11 @@ export function Auth({ recuperacao, aoTrocarSenha }: { recuperacao?: boolean; ao
       <aside className="auth-lado">
         <img src="/logo-veio-branca.png" alt="VEIO" width={180} height={57} className="entrar" />
         <div className="entrar-2">
-          <h2>Orçamento de marmoraria em 1 minuto.</h2>
-          <p>Escolha a pedra, digite as medidas e envie o PDF pelo WhatsApp. O cálculo é feito para você.</p>
+          <h2>Orçamento sob medida, do jeito profissional.</h2>
+          <p>Para marmorarias, vidraçarias, marcenarias, serralherias e quem vende sob medida. Digite as medidas, o VEIO calcula e o cliente aprova pelo celular.</p>
         </div>
         <Veios />
-        <p className="entrar-3" style={{ fontSize: '0.8125rem' }}>Seus dados ficam protegidos e separados de outras marmorarias.</p>
+        <p className="entrar-3" style={{ fontSize: '0.8125rem' }}>Seus dados ficam protegidos e separados de outras empresas.</p>
       </aside>
 
       <section className="auth-form">
@@ -129,7 +132,17 @@ export function Auth({ recuperacao, aoTrocarSenha }: { recuperacao?: boolean; ao
 
               <form className="pilha" onSubmit={enviar} noValidate>
                 {modo === 'criar' && (
-                  <Campo rotulo="Nome da marmoraria" value={empresa} onChange={(e) => setEmpresa(e.target.value)} erro={erros.empresa} maxLength={120} autoComplete="organization" placeholder="Ex.: Marmoraria Santa Rita" />
+                  <>
+                    <Campo rotulo="Nome da empresa" value={empresa} onChange={(e) => setEmpresa(e.target.value)} erro={erros.empresa} maxLength={120} autoComplete="organization" placeholder="Ex.: Vidraçaria Santa Rita" />
+                    <div className="campo">
+                      <label htmlFor="ramo">Ramo</label>
+                      <select id="ramo" className="entrada" value={ramo} onChange={(e) => setRamo(e.target.value as Ramo)} aria-invalid={erros.ramo ? true : undefined}>
+                        <option value="">Escolha…</option>
+                        {RAMOS.map((r) => <option key={r.id} value={r.id}>{r.nome}</option>)}
+                      </select>
+                      {erros.ramo && <span className="erro" role="alert">{erros.ramo}</span>}
+                    </div>
+                  </>
                 )}
                 {modo !== 'nova-senha' && (
                   <Campo rotulo="E-mail" type="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} erro={erros.email} autoComplete="email" maxLength={254} placeholder="voce@email.com" />

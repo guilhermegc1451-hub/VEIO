@@ -38,7 +38,7 @@ export function lerTela(caminho: string): Tela {
   if (p[0] === 'orcamentos') return { nome: 'orcamentos' };
   if (p[0] === 'clientes' && p[1] && UUID.test(p[1])) return { nome: 'cliente', id: p[1] };
   if (p[0] === 'clientes') return { nome: 'clientes' };
-  if (p[0] === 'catalogo' || p[0] === 'pedras') return { nome: 'catalogo', aba: 'pedras' };
+  if (p[0] === 'catalogo' || p[0] === 'pedras' || p[0] === 'materiais') return { nome: 'catalogo', aba: 'pedras' };
   if (p[0] === 'servicos') return { nome: 'catalogo', aba: 'servicos' };
   if (p[0] === 'ajustes') return { nome: 'ajustes' };
   if (p[0] === 'planos') return { nome: 'planos' };
