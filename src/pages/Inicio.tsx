@@ -19,7 +19,7 @@ function saudacao() {
 }
 
 export function Inicio() {
-  const { empresa, pedras, servicos, usoMes } = useDados();
+  const { empresa, pedras, servicos, usoMes, admin, sugestoesNovas } = useDados();
   const sit = situacao(empresa);
   const [orcs, setOrcs] = useState<Orcamento[] | null>(null);
   const [pagos, setPagos] = useState<{ orcamento_id: string; valor: number; pago_em: string }[]>([]);
@@ -136,6 +136,16 @@ export function Inicio() {
           </section>
         </>
       )}
+
+      {admin && sugestoesNovas > 0 && (
+        <button className="uso-gratis entrar-4" onClick={() => irPara('/sugestoes')}>
+          <div><strong>{sugestoesNovas} {sugestoesNovas === 1 ? 'sugestão nova' : 'sugestões novas'}</strong><span>Clientes mandaram ideias para o VEIO</span></div>
+          <span className="uso-link">Ver</span>
+        </button>
+      )}
+      <button className="sug-convite entrar-4" onClick={() => window.dispatchEvent(new Event('veio:sugestao'))}>
+        <span>Tem uma ideia para o VEIO? <strong>Conte para a gente</strong></span>
+      </button>
     </>
   );
 }

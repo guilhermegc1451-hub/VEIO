@@ -26,7 +26,7 @@ export type Tela =
   | { nome: 'inicio' } | { nome: 'orcamentos' } | { nome: 'novo'; cliente?: string }
   | { nome: 'ver'; id: string } | { nome: 'editar'; id: string }
   | { nome: 'clientes' } | { nome: 'cliente'; id: string }
-  | { nome: 'catalogo'; aba: 'pedras' | 'servicos' } | { nome: 'ajustes' } | { nome: 'planos' };
+  | { nome: 'catalogo'; aba: 'pedras' | 'servicos' } | { nome: 'ajustes' } | { nome: 'planos' } | { nome: 'sugestoes' };
 
 export function lerTela(caminho: string): Tela {
   const p = caminho.split('/').filter(Boolean);
@@ -42,6 +42,7 @@ export function lerTela(caminho: string): Tela {
   if (p[0] === 'servicos') return { nome: 'catalogo', aba: 'servicos' };
   if (p[0] === 'ajustes') return { nome: 'ajustes' };
   if (p[0] === 'planos') return { nome: 'planos' };
+  if (p[0] === 'sugestoes') return { nome: 'sugestoes' };
   return { nome: 'inicio' };
 }
 

@@ -10,13 +10,13 @@ const ok = (c, msg) => { console.log((c ? '✔ ' : '✘ ') + msg); if (!c) falha
 await db.exec(`
   create role anon nologin; create role authenticated nologin; create role service_role nologin;
   create schema auth;
-  create table auth.users (id uuid primary key, raw_user_meta_data jsonb default '{}');
+  create table auth.users (id uuid primary key, raw_user_meta_data jsonb default '{}', email text);
   create function auth.uid() returns uuid language sql stable as
     $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   grant usage on schema public, auth to anon, authenticated;
   grant execute on function auth.uid() to anon, authenticated;
 `);
-for (const f of ['001_veio_schema.sql', '002_funcoes_privadas.sql', '003_ferramentas.sql', '005_planos.sql', '006_excluir_conta.sql', '007_reembolso.sql', '008_ramos.sql'])
+for (const f of ['001_veio_schema.sql', '002_funcoes_privadas.sql', '003_ferramentas.sql', '005_planos.sql', '006_excluir_conta.sql', '007_reembolso.sql', '008_ramos.sql', '009_sugestoes.sql'])
   await db.exec(readFileSync(new URL('../supabase/migrations/' + f, import.meta.url), 'utf8'));
 
 const A = '11111111-1111-1111-1111-111111111111';
@@ -176,6 +176,28 @@ ok((await erroDe(() => como(B, () => db.query('select salvar_orcamento($1::jsonb
 const tokU = (await db.query('select token_publico from orcamentos where id = $1', [orcU])).rows[0].token_publico;
 const pubU = (await como(null, () => db.query('select orcamento_publico($1) as j', [tokU]))).rows[0].j;
 ok(pubU.itens.map((i) => i.unidade).join(',') === 'ml,un,m2' && pubU.empresa.ramo === 'marcenaria', 'Link público mostra a unidade de cada item');
+
+// ===== 009: sugestões =====
+const C = '33333333-3333-3333-3333-333333333333';
+const idC = (await db.query("select empresa_id from membros where user_id = $1", [C])).rows[0].empresa_id;
+ok(!(await erroDe(() => como(B, () => db.query(`insert into sugestoes (empresa_id, tipo, nota, mensagem) values ($1, 'sugestao', 5, 'Seria bom ter relatório anual')`, [idB])))), 'Cliente envia sugestão');
+ok(await como(B, () => falha(() => db.query(`insert into sugestoes (empresa_id, mensagem) values ($1, 'mensagem falsa em nome de outro')`, [idC]))), 'Ninguém envia sugestão em nome de outra empresa');
+ok(await como(B, () => falha(() => db.query(`insert into sugestoes (empresa_id, mensagem) values ($1, 'oi')`, [idB]))), 'Mensagem curta demais é recusada');
+await como(C, () => db.query(`insert into sugestoes (empresa_id, tipo, mensagem) values ($1, 'problema', 'O PDF não abriu no meu celular')`, [idC]));
+ok((await como(B, () => db.query('select * from sugestoes'))).rows.length === 1, 'Cliente vê só as sugestões que ele mandou');
+ok((await como(B, () => db.query(`update sugestoes set status = 'feita' returning id`))).rows.length === 0, 'Cliente não muda status');
+ok(await como(B, () => falha(() => db.query('select admin_sugestoes()'))), 'Cliente não abre o painel de sugestões');
+ok((await como(B, () => db.query('select sou_admin() a'))).rows[0].a === false, 'Cliente não é admin');
+let limite = '';
+for (let i = 0; i < 10 && !limite; i++) limite = await erroDe(() => como(B, () => db.query(`insert into sugestoes (empresa_id, mensagem) values ($1, 'mais uma sugestão')`, [idB])));
+ok(limite.includes('MUITAS_SUGESTOES'), 'Limite de 10 sugestões por dia contra spam');
+const ADM = '55555555-5555-5555-5555-555555555555';
+await db.query(`insert into auth.users (id, raw_user_meta_data) values ($1, '{"empresa":"VEIO admin"}')`, [ADM]);
+await db.query('insert into privado.admins (user_id) values ($1)', [ADM]);
+const lista = (await como(ADM, () => db.query('select admin_sugestoes() j'))).rows[0].j;
+ok(lista.length === 11 && lista.some((x) => x.empresa === 'Vidraçaria C'), 'Admin vê todas as sugestões com o nome da empresa');
+ok((await como(ADM, () => db.query(`update sugestoes set status = 'feita' where tipo = 'problema' returning id`))).rows.length === 1, 'Admin marca como feita');
+ok(await como(null, () => falha(() => db.query('select * from sugestoes'))), 'Visitante não vê sugestões');
 
 // ===== 006: excluir conta =====
 ok(await como(null, () => falha(() => db.query("select excluir_minha_conta('EXCLUIR')"))), 'Visitante não exclui conta de ninguém');

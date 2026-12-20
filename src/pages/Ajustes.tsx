@@ -8,13 +8,13 @@ import { RAMOS, type Ramo } from '../lib/ramos';
 import { useTema, type Tema } from '../lib/tema';
 import { prepararLogo } from '../lib/imagem';
 import { Botao, Campo, CampoSenha, Folha, useAviso } from '../components/UI';
-import { IcAlerta, IcCadeado, IcImagem, IcLixo, IcSair } from '../components/Icones';
+import { IcAlerta, IcCadeado, IcEmail, IcImagem, IcLixo, IcSair } from '../components/Icones';
 import { LinksLegais } from './Legal';
 
 const PLANOS: Record<string, string> = { teste: 'Teste grátis', gratis: 'Grátis', mensal: 'Mensal', vitalicio: 'Vitalício', bloqueado: 'Bloqueado' };
 
 export function Ajustes() {
-  const { empresa, recarregar, usoMes } = useDados();
+  const { empresa, recarregar, usoMes, admin, sugestoesNovas } = useDados();
   const avisar = useAviso();
   const { tema, setTema } = useTema();
   const [nome, setNome] = useState(empresa?.nome ?? '');
@@ -213,6 +213,15 @@ export function Ajustes() {
               {t === 'claro' ? 'Claro' : t === 'escuro' ? 'Escuro' : 'Automático'}
             </button>
           ))}
+        </div>
+      </section>
+
+      <section className="secao entrar-4" aria-labelledby="t-sug">
+        <h2 className="rotulo" id="t-sug">Ajude a melhorar o VEIO</h2>
+        <div className="cartao pilha">
+          <p className="sub" style={{ fontSize: '0.9375rem' }}>Tem uma ideia, achou um problema ou quer elogiar? Mande para a equipe do VEIO.</p>
+          <button className="btn btn-secundario btn-bloco" onClick={() => window.dispatchEvent(new Event('veio:sugestao'))}><IcEmail />Enviar sugestão</button>
+          {admin && <button className="btn btn-primario btn-bloco" onClick={() => irPara('/sugestoes')}>Sugestões recebidas{sugestoesNovas ? ` (${sugestoesNovas} novas)` : ''}</button>}
         </div>
       </section>
 

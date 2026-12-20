@@ -21,6 +21,8 @@ import { Privacidade } from './pages/Privacidade';
 import { Reembolso, Termos } from './pages/Legal';
 import { AvisoCookies, cookiesRespondido } from './components/AvisoCookies';
 import { CartaoAssinar } from './components/CartaoAssinar';
+import { FolhaSugestao } from './components/Sugestao';
+import { Sugestoes } from './pages/Sugestoes';
 
 export const WHATSAPP_VENDAS = '5512997079233';
 
@@ -107,6 +109,13 @@ function Painel() {
   const ativo = planoAtivo(empresa);
   const [cartao, setCartao] = useState<null | 'lembrete' | 'limite'>(null);
   const fecharCartao = useCallback(() => setCartao(null), []);
+  const [sugestao, setSugestao] = useState(false);
+  const fecharSugestao = useCallback(() => setSugestao(false), []);
+  useEffect(() => {
+    const abrir = () => setSugestao(true);
+    window.addEventListener('veio:sugestao', abrir);
+    return () => window.removeEventListener('veio:sugestao', abrir);
+  }, []);
   const naoPaga = !!empresa && !sit.pago && sit.tipo !== 'bloqueado';
 
   // Card de assinatura: pelo menos 5 vezes por dia para quem não paga.
@@ -155,6 +164,7 @@ function Painel() {
     case 'catalogo': pagina = <Catalogo aba={tela.aba} />; break;
     case 'ajustes': pagina = <Ajustes />; break;
     case 'planos': pagina = <Planos />; break;
+    case 'sugestoes': pagina = <Sugestoes />; break;
     default: pagina = <Inicio />;
   }
   const comFab = (tela.nome === 'inicio' || tela.nome === 'orcamentos') && ativo;
@@ -167,6 +177,7 @@ function Painel() {
         {MENU.map((m) => (
           <Link key={m.href} href={m.href} aria-current={m.telas.includes(tela.nome) ? 'page' : undefined}><m.Icone />{m.rotulo}</Link>
         ))}
+        <button className="link link-sugestao" onClick={() => setSugestao(true)}>Enviar sugestão</button>
         <div className="rodape"><span>{empresa?.nome}</span><BotaoTema /></div>
       </nav>
 
@@ -195,6 +206,7 @@ function Painel() {
       {comFab && <button className="btn btn-primario fab" onClick={() => irPara('/orcamentos/novo')}><IcMais />Novo orçamento</button>}
 
       {cartao && naoPaga && <CartaoAssinar motivo={cartao} fechar={fecharCartao} />}
+      {sugestao && empresa && <FolhaSugestao fechar={fecharSugestao} />}
 
       <nav className="nav-baixo" aria-label="Menu">
         {MENU.map((m) => (
