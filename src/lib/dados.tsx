@@ -21,9 +21,10 @@ export function DadosProvider({ children }: { children: ReactNode }) {
 
   const recarregar = useCallback(async () => {
     setErro(false);
-    // O RLS só devolve a empresa do usuário logado.
     const [e, p, s] = await Promise.all([
-      supabase.from('empresas').select('id, nome, telefone, cidade, documento, validade_dias, plano, teste_ate').limit(1).maybeSingle(),
+      supabase.from('empresas')
+        .select('id, nome, telefone, cidade, documento, validade_dias, plano, teste_ate, logo_path, cond_pagamento, prazo_entrega, garantia')
+        .limit(1).maybeSingle(),
       supabase.from('pedras').select('*').order('nome'),
       supabase.from('servicos').select('*').order('nome'),
     ]);
@@ -35,11 +36,9 @@ export function DadosProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => { recarregar(); }, [recarregar]);
-
   return <Ctx.Provider value={{ empresa, pedras, servicos, carregando, erro, recarregar }}>{children}</Ctx.Provider>;
 }
 
-/** true se o plano permite criar orçamento novo (o banco também confere). */
 export function planoAtivo(e: Empresa | null) {
   if (!e) return false;
   if (e.plano === 'bloqueado') return false;
@@ -50,3 +49,5 @@ export function diasDeTeste(e: Empresa | null) {
   if (!e || e.plano !== 'teste') return null;
   return Math.ceil((new Date(e.teste_ate).getTime() - Date.now()) / 86400000);
 }
+export const iniciais = (nome: string) =>
+  nome.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join('') || '?';

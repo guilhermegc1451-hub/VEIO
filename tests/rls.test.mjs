@@ -16,7 +16,7 @@ await db.exec(`
   grant usage on schema public, auth to anon, authenticated;
   grant execute on function auth.uid() to anon, authenticated;
 `);
-for (const f of ['001_veio_schema.sql', '002_funcoes_privadas.sql'])
+for (const f of ['001_veio_schema.sql', '002_funcoes_privadas.sql', '003_ferramentas.sql'])
   await db.exec(readFileSync(new URL('../supabase/migrations/' + f, import.meta.url), 'utf8'));
 
 const A = '11111111-1111-1111-1111-111111111111';
@@ -86,6 +86,37 @@ ok(await como(A, () => falha(() => db.query('select salvar_orcamento($1::jsonb)'
 // Telefone inválido é recusado
 await db.query(`update empresas set teste_ate = now() + interval '1 day' where id = $1`, [idA]);
 ok(await como(A, () => falha(() => db.query('select salvar_orcamento($1::jsonb)', [JSON.stringify({ ...dados, cliente_telefone: '<script>' })]))), 'Dados inválidos são recusados pelo banco');
+
+
+// ===== 003: clientes, pagamentos e link público =====
+const orc2 = (await como(A, () => db.query('select salvar_orcamento($1::jsonb) as id', [JSON.stringify({ ...dados, cliente_nome: 'Cliente Y', cliente_telefone: '11977776666', cond_pagamento: '50% de sinal' })]))).rows[0].id;
+const cli = (await como(A, () => db.query("select id from clientes where telefone = '11977776666'"))).rows;
+ok(cli.length === 1, 'Cliente é cadastrado automaticamente pelo orçamento');
+await como(A, () => db.query('select salvar_orcamento($1::jsonb)', [JSON.stringify({ ...dados, cliente_nome: 'Cliente Y', cliente_telefone: '11977776666' })]));
+ok((await como(A, () => db.query("select count(*)::int n from clientes where telefone = '11977776666'"))).rows[0].n === 1, 'Mesmo telefone não duplica cliente');
+ok((await como(B, () => db.query('select * from clientes'))).rows.length === 0, 'B não vê os clientes da A');
+
+await como(A, () => db.query(`insert into pagamentos (empresa_id, orcamento_id, valor, forma) values ($1, $2, 100, 'pix')`, [idA, orc2]));
+ok((await como(B, () => db.query('select * from pagamentos'))).rows.length === 0, 'B não vê pagamentos da A');
+ok(await como(B, () => falha(() => db.query(`insert into pagamentos (empresa_id, orcamento_id, valor) values ($1, $2, 1)`, [idB, orc2]))), 'B não lança pagamento em orçamento da A');
+
+const tok = (await db.query('select token_publico from orcamentos where id = $1', [orc2])).rows[0].token_publico;
+ok((await como(A, () => db.query(`update orcamentos set token_publico = gen_random_uuid(), aprovado_em = now(), aprovado_por = 'falso' where id = $1 returning token_publico, aprovado_em`, [orc2]))).rows[0].token_publico === tok, 'Link e aprovação não podem ser forjados pelo painel');
+ok(await como(null, () => falha(() => db.query('select * from orcamentos'))), 'Visitante continua sem acesso direto às tabelas');
+
+const pub = (await como(null, () => db.query('select orcamento_publico($1) as j', [tok]))).rows[0].j;
+ok(pub && pub.numero && pub.itens.length === 2 && pub.empresa.nome === 'Marmoraria A' && !('preco_unit' in pub.itens[0]), 'Link público mostra o orçamento sem dados internos');
+ok((await como(null, () => db.query("select orcamento_publico('00000000-0000-4000-8000-000000000000') as j"))).rows[0].j === null, 'Link inventado não mostra nada');
+ok((await db.query('select visto_em from orcamentos where id = $1', [orc2])).rows[0].visto_em !== null, 'Marca quando o cliente abriu o link');
+ok(await como(null, () => falha(() => db.query("select aprovar_orcamento($1, 'x')", [tok]))), 'Aprovação exige nome');
+await como(null, () => db.query("select aprovar_orcamento($1, 'Cliente Y')", [tok]));
+const ap = (await db.query('select status, aprovado_por from orcamentos where id = $1', [orc2])).rows[0];
+ok(ap.status === 'aprovado' && ap.aprovado_por === 'Cliente Y', 'Cliente aprova pelo link sem login');
+await db.exec(`set session_replication_role = replica`);
+await db.query(`update orcamentos set criado_em = now() - interval '30 days' where id = $1`, [orcId]);
+await db.exec(`set session_replication_role = origin`);
+const tokV = (await db.query('select token_publico from orcamentos where id = $1', [orcId])).rows[0].token_publico;
+ok(await como(null, () => falha(() => db.query("select aprovar_orcamento($1, 'Cliente X')", [tokV]))), 'Orçamento vencido não pode ser aprovado');
 
 console.log(falhas ? `\n${falhas} FALHA(S)` : '\nTodos os testes de segurança passaram');
 process.exit(falhas ? 1 : 0);

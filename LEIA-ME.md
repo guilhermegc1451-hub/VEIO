@@ -11,6 +11,17 @@ App real (React + Vite + TypeScript) com banco e login no Supabase, publicado na
 - Cadastro de pedras (preço do m²) e serviços (saia, rodobanca, furo de cuba…)
 - Funciona no celular e no computador, pode ser instalado na tela inicial do celular
 
+## Novidades (versão 2)
+- Painel do mês (aprovado, fechamento, recebido, a receber, quem abriu e não respondeu)
+- Link para o cliente ver e **aprovar o orçamento pelo celular**, sem login (/o/código)
+- Cadastro automático de clientes com histórico
+- Controle de pagamentos (sinal e parcelas) com barra de quanto falta
+- Fotos da obra (privadas, comprimidas no celular antes de enviar)
+- Logo da marmoraria no PDF e na página do cliente
+- Condições padrão: pagamento, prazo e garantia
+- PDF novo com QR code para aprovar e espaço para assinatura
+- Tema escuro e claro
+
 ## Segurança (feita antes do visual)
 - **RLS em todas as tabelas:** cada marmoraria só vê os próprios dados. Visitante sem login não acessa nada.
 - **Total calculado no banco:** o navegador não consegue mandar preço ou total falso.
@@ -20,10 +31,12 @@ App real (React + Vite + TypeScript) com banco e login no Supabase, publicado na
 - **Login PKCE**, senha forte (8+ com letra e número), trava após 5 tentativas erradas.
 - **Cabeçalhos de segurança** (vercel.json): CSP, HSTS, anti-iframe, nosniff, Referrer e Permissions Policy.
 - Só a chave pública do Supabase vai para o navegador. **Nunca** coloque a `service_role` na Vercel.
-- 16 testes automáticos de segurança: `npm run test:seguranca`
+- 29 testes automáticos de segurança: `npm run test:seguranca`
+- Link do cliente: código aleatório de 122 bits; mostra só o necessário; não deixa forjar aprovação pelo painel.
+- Fotos privadas (só a marmoraria vê); logos sem SVG; limites de tamanho e formato no servidor.
 
 ## Como colocar no ar
-1. **Supabase** → crie um projeto → SQL Editor → cole todo o arquivo `supabase/migrations/001_veio_schema.sql` → Run.
+1. **Supabase** → crie um projeto → SQL Editor → rode os arquivos de `supabase/migrations/` em ordem (001, 002, 003, 004).
 2. **Supabase → Authentication:**
    - Providers → Email: deixe "Confirm email" ligado.
    - Password: mínimo 8 caracteres, exigir letras e números.

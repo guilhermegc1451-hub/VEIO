@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { supabase, mensagemErro, type Pedra } from '../lib/supabase';
 import { lerNumero, moeda, TIPOS_PEDRA } from '../lib/formato';
 import { useDados } from '../lib/dados';
+import { AbasCatalogo } from './Catalogo';
 import { Botao, Campo, Folha, Vazio, useAviso } from '../components/UI';
 import { IcMais, IcPedras } from '../components/Icones';
 
@@ -54,11 +55,12 @@ export function Pedras() {
     <>
       <header className="topo entrar">
         <div>
-          <h1>Pedras</h1>
-          <p className="sub">Preço do m² usado nos orçamentos</p>
+          <h1>Catálogo</h1>
+          <p className="sub">Preço do m² de cada pedra</p>
         </div>
         {pedras.length > 0 && <button className="btn btn-primario" onClick={() => abrir()}><IcMais />Nova</button>}
       </header>
+      <AbasCatalogo atual="pedras" />
 
       {pedras.length === 0 ? (
         <Vazio icone={<IcPedras />} titulo="Nenhuma pedra cadastrada" texto="Cadastre as pedras que você trabalha com o preço do m². Ex.: Granito São Gabriel."

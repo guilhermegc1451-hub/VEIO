@@ -1,167 +1,188 @@
 import type { Empresa, Item, Orcamento, Pedra, Servico } from './supabase';
 import { data, formatarTelefone, moeda, numero, UNIDADE_CURTA } from './formato';
+import { urlParaDataUrl } from './imagem';
 
 interface Dados {
-  empresa: Empresa;
-  orcamento: Orcamento;
-  itens: Item[];
-  pedras: Pedra[];
-  servicos: Servico[];
+  empresa: Empresa; orcamento: Orcamento; itens: Item[]; pedras: Pedra[]; servicos: Servico[];
+  logoUrl: string | null; link: string;
 }
+type RGB = [number, number, number];
+const TINTA: RGB = [35, 36, 40];
+const CINZA: RGB = [110, 112, 119];
+const LINHA: RGB = [228, 226, 220];
+const PEDRA: RGB = [246, 245, 241];
+const VEIO: RGB = [185, 164, 126];
+const sem2 = (t: string) => t.replace(/²/g, '2'); // fonte padrão do PDF não tem "²"
 
-/** Gera o PDF do orçamento no próprio celular (sem servidor, sem custo). */
-export async function gerarPdf({ empresa, orcamento, itens, pedras, servicos }: Dados): Promise<File> {
-  const { jsPDF } = await import('jspdf'); // carregado só quando precisa
+/** PDF do orçamento gerado no próprio aparelho (sem servidor, sem custo). */
+export async function gerarPdf({ empresa, orcamento: o, itens, pedras, servicos, logoUrl, link }: Dados): Promise<File> {
+  const [{ jsPDF }, QR, logo] = await Promise.all([
+    import('jspdf'),
+    import('qrcode'),
+    logoUrl ? urlParaDataUrl(logoUrl) : Promise.resolve(null),
+  ]);
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
-  const L = 18; // margem
-  const R = 192;
-  const tinta: [number, number, number] = [46, 47, 51];
-  const cinza: [number, number, number] = [110, 112, 118];
-  let y = 20;
+  const L = 16, R = 194, W = R - L;
+  let y = 16;
 
-  // Cabeçalho da marmoraria
-  doc.setFillColor(...tinta);
-  doc.rect(0, 0, 210, 6, 'F');
-  doc.setTextColor(...tinta);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(18);
-  doc.text(empresa.nome, L, y);
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9.5);
-  doc.setTextColor(...cinza);
-  const contato = [formatarTelefone(empresa.telefone), empresa.cidade, empresa.documento ? `CNPJ/CPF ${empresa.documento}` : '']
-    .filter(Boolean)
-    .join('  ·  ');
-  if (contato) doc.text(contato, L, y + 6);
+  // ---------- Cabeçalho ----------
+  let xTexto = L;
+  if (logo) {
+    const h = 20, w = Math.min(46, (logo.w / logo.h) * h);
+    doc.addImage(logo.data, 'PNG', L, y - 2, w, h);
+    xTexto = L + w + 6;
+  }
+  doc.setTextColor(...TINTA); doc.setFont('helvetica', 'bold'); doc.setFontSize(16);
+  doc.text(doc.splitTextToSize(empresa.nome, 82)[0], xTexto, y + 4);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(...CINZA);
+  const contato = [formatarTelefone(empresa.telefone), empresa.cidade].filter(Boolean).join('  ·  ');
+  if (contato) doc.text(contato, xTexto, y + 10);
+  if (empresa.documento) doc.text(`${empresa.documento.length === 14 ? 'CNPJ' : 'CPF'} ${empresa.documento}`, xTexto, y + 14.5);
 
-  doc.setTextColor(...tinta);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(12);
-  doc.text(`ORÇAMENTO Nº ${orcamento.numero}`, R, y, { align: 'right' });
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9.5);
-  doc.setTextColor(...cinza);
-  doc.text(`Emitido em ${data(orcamento.criado_em)}`, R, y + 6, { align: 'right' });
-  doc.text(`Válido por ${orcamento.validade_dias} dias`, R, y + 11, { align: 'right' });
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(...CINZA);
+  doc.text('ORÇAMENTO', R, y, { align: 'right' });
+  doc.setFontSize(22); doc.setTextColor(...TINTA);
+  doc.text(`Nº ${o.numero}`, R, y + 9, { align: 'right' });
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(...CINZA);
+  const vence = new Date(new Date(o.criado_em).getTime() + o.validade_dias * 86400000);
+  doc.text(`Emitido em ${data(o.criado_em)}  ·  válido até ${vence.toLocaleDateString('pt-BR')}`, R, y + 15, { align: 'right' });
 
-  y += 22;
-  doc.setDrawColor(220, 220, 216);
-  doc.line(L, y, R, y);
+  // Veio de mármore como separador
+  y += 24;
+  doc.setDrawColor(...VEIO); doc.setLineWidth(0.5);
+  doc.lines([[40, -2.5, 90, 3, W, 0]], L, y, [1, 1], 'S', false);
+  doc.setLineWidth(0.2);
   y += 8;
 
-  // Cliente
-  doc.setFontSize(9);
-  doc.setTextColor(...cinza);
-  doc.text('CLIENTE', L, y);
-  doc.setFontSize(11.5);
-  doc.setTextColor(...tinta);
-  doc.text(orcamento.cliente_nome, L, y + 6);
-  if (orcamento.cliente_telefone) {
-    doc.setFontSize(9.5);
-    doc.setTextColor(...cinza);
-    doc.text(formatarTelefone(orcamento.cliente_telefone), L, y + 11);
+  // ---------- Cliente ----------
+  doc.setFillColor(...PEDRA); doc.roundedRect(L, y, W, 17, 2.5, 2.5, 'F');
+  doc.setFontSize(7.5); doc.setFont('helvetica', 'bold'); doc.setTextColor(...CINZA);
+  doc.text('PARA', L + 5, y + 6);
+  doc.setFontSize(12); doc.setTextColor(...TINTA);
+  doc.text(o.cliente_nome, L + 5, y + 12.5);
+  if (o.cliente_telefone) {
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(...CINZA);
+    doc.text(formatarTelefone(o.cliente_telefone), R - 5, y + 12.5, { align: 'right' });
   }
-  y += 20;
+  y += 25;
 
-  // Tabela
-  const cols = { desc: L, mat: 70, med: 122, qtd: 152, val: R };
-  doc.setFillColor(243, 243, 240);
-  doc.rect(L - 2, y - 5, R - L + 4, 8, 'F');
-  doc.setFontSize(8.5);
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(...cinza);
-  doc.text('ITEM', cols.desc, y);
-  doc.text('MATERIAL / SERVIÇO', cols.mat, y);
-  doc.text('MEDIDAS', cols.med, y);
-  doc.text('QTD', cols.qtd, y);
-  doc.text('VALOR', cols.val, y, { align: 'right' });
-  y += 9;
-
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9.5);
-  for (const it of itens) {
-    if (y > 265) { doc.addPage(); y = 20; }
-    const material =
-      it.tipo === 'peca'
-        ? pedras.find((p) => p.id === it.pedra_id)?.nome ?? 'Pedra'
-        : servicos.find((s) => s.id === it.servico_id)?.nome ?? 'Serviço';
-    const medidas =
-      it.tipo === 'peca'
-        ? `${numero(it.comprimento_cm)} × ${numero(it.largura_cm)} cm`
-        : `${numero(it.quantidade)} ${(UNIDADE_CURTA[servicos.find((s) => s.id === it.servico_id)?.unidade ?? 'un']).replace('²', '2')}`;
-    const qtd = it.tipo === 'peca' ? `${numero(it.quantidade)} (${numero(it.area_m2)} m2)` : '—';
-    doc.setTextColor(...tinta);
-    doc.text(doc.splitTextToSize(it.descricao, 50), cols.desc, y);
-    doc.text(doc.splitTextToSize(material, 48), cols.mat, y);
-    doc.setTextColor(...cinza);
-    doc.text(medidas, cols.med, y);
-    doc.text(qtd, cols.qtd, y);
-    doc.setTextColor(...tinta);
-    doc.text(moeda(it.subtotal), cols.val, y, { align: 'right' });
+  // ---------- Tabela ----------
+  const c = { item: L + 4, mat: L + 52, med: L + 104, qtd: L + 138, val: R - 4 };
+  const cabecalho = () => {
+    doc.setFillColor(...TINTA); doc.roundedRect(L, y - 5.5, W, 9, 2, 2, 'F');
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5); doc.setTextColor(255, 255, 255);
+    doc.text('ITEM', c.item, y); doc.text('MATERIAL / SERVIÇO', c.mat, y); doc.text('MEDIDAS', c.med, y);
+    doc.text('QTD.', c.qtd, y); doc.text('VALOR', c.val, y, { align: 'right' });
     y += 8;
-    doc.setDrawColor(235, 235, 232);
-    doc.line(L, y - 4, R, y - 4);
-  }
-
-  // Totais
-  y += 4;
-  if (y > 250) { doc.addPage(); y = 20; }
-  const linhaTotal = (rotulo: string, valor: string, forte = false) => {
-    doc.setFont('helvetica', forte ? 'bold' : 'normal');
-    doc.setFontSize(forte ? 13 : 10);
-    doc.setTextColor(...(forte ? tinta : cinza));
-    doc.text(rotulo, 140, y, { align: 'right' });
-    doc.text(valor, R, y, { align: 'right' });
-    y += forte ? 9 : 6;
   };
-  linhaTotal('Subtotal', moeda(orcamento.subtotal));
-  if (Number(orcamento.desconto) > 0) linhaTotal('Desconto', '- ' + moeda(orcamento.desconto));
-  y += 2;
-  linhaTotal('TOTAL', moeda(orcamento.total), true);
+  cabecalho();
+  doc.setFontSize(9.5);
+  itens.forEach((it, k) => {
+    const material = it.tipo === 'peca'
+      ? pedras.find((p) => p.id === it.pedra_id)?.nome ?? 'Pedra'
+      : servicos.find((s) => s.id === it.servico_id)?.nome ?? 'Serviço';
+    const un = servicos.find((s) => s.id === it.servico_id)?.unidade ?? 'un';
+    const medidas = it.tipo === 'peca' ? `${numero(it.comprimento_cm)} × ${numero(it.largura_cm)} cm` : '—';
+    const qtd = it.tipo === 'peca' ? `${numero(it.quantidade)} · ${numero(it.area_m2)} m2` : `${numero(it.quantidade)} ${sem2(UNIDADE_CURTA[un])}`;
+    const linhasItem = doc.splitTextToSize(it.descricao, 44);
+    const linhasMat = doc.splitTextToSize(material, 48);
+    const alt = Math.max(linhasItem.length, linhasMat.length) * 4.4 + 4;
+    if (y + alt > 262) { doc.addPage(); y = 20; cabecalho(); doc.setFontSize(9.5); }
+    if (k % 2 === 1) { doc.setFillColor(...PEDRA); doc.rect(L, y - 4.6, W, alt, 'F'); }
+    doc.setFont('helvetica', 'bold'); doc.setTextColor(...TINTA); doc.text(linhasItem, c.item, y);
+    doc.setFont('helvetica', 'normal'); doc.text(linhasMat, c.mat, y);
+    doc.setTextColor(...CINZA); doc.text(medidas, c.med, y); doc.text(qtd, c.qtd, y);
+    doc.setTextColor(...TINTA); doc.setFont('helvetica', 'bold'); doc.text(moeda(it.subtotal), c.val, y, { align: 'right' });
+    y += alt;
+  });
+  doc.setDrawColor(...LINHA); doc.line(L, y - 3, R, y - 3);
 
-  if (orcamento.observacoes) {
-    y += 6;
-    if (y > 255) { doc.addPage(); y = 20; }
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(9);
-    doc.setTextColor(...cinza);
-    doc.text('OBSERVAÇÕES', L, y);
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(9.5);
-    doc.setTextColor(...tinta);
-    doc.text(doc.splitTextToSize(orcamento.observacoes, R - L), L, y + 6);
+  // ---------- Totais ----------
+  y += 3;
+  if (y > 236) { doc.addPage(); y = 20; }
+  const temDesc = Number(o.desconto) > 0;
+  const bx = R - 78, bh = temDesc ? 30 : 22;
+  doc.setFillColor(...PEDRA); doc.roundedRect(bx, y, 78, bh, 2.5, 2.5, 'F');
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(...CINZA);
+  let ty = y + 7;
+  doc.text('Subtotal', bx + 5, ty); doc.text(moeda(o.subtotal), R - 5, ty, { align: 'right' });
+  if (temDesc) { ty += 6; doc.text('Desconto', bx + 5, ty); doc.text('- ' + moeda(o.desconto), R - 5, ty, { align: 'right' }); }
+  ty += 3;
+  doc.setFillColor(...TINTA); doc.roundedRect(bx, ty, 78, 12, 2.5, 2.5, 'F');
+  doc.setFont('helvetica', 'bold'); doc.setTextColor(255, 255, 255); doc.setFontSize(10);
+  doc.text('TOTAL', bx + 5, ty + 7.8);
+  doc.setFontSize(14); doc.text(moeda(o.total), R - 5, ty + 8.2, { align: 'right' });
+  y += bh + 10;
+
+  // ---------- Condições ----------
+  const cond = [
+    ['PAGAMENTO', o.cond_pagamento], ['PRAZO DE ENTREGA', o.prazo_entrega], ['GARANTIA', o.garantia],
+  ].filter(([, v]) => v) as [string, string][];
+  if (cond.length) {
+    const largura = (W - (cond.length - 1) * 4) / cond.length;
+    const linhas = cond.map(([, v]) => doc.splitTextToSize(v, largura - 8) as string[]);
+    const alt = Math.max(...linhas.map((l) => l.length)) * 4.3 + 12;
+    if (y + alt > 262) { doc.addPage(); y = 20; }
+    cond.forEach(([rot], i) => {
+      const x = L + i * (largura + 4);
+      doc.setDrawColor(...LINHA); doc.roundedRect(x, y, largura, alt, 2.5, 2.5, 'S');
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5); doc.setTextColor(...CINZA); doc.text(rot, x + 4, y + 6);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(...TINTA); doc.text(linhas[i], x + 4, y + 11.5);
+    });
+    y += alt + 7;
   }
 
-  // Rodapé em todas as páginas
+  if (o.observacoes) {
+    const linhas = doc.splitTextToSize(o.observacoes, W);
+    if (y + linhas.length * 4.3 + 10 > 262) { doc.addPage(); y = 20; }
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5); doc.setTextColor(...CINZA); doc.text('OBSERVAÇÕES', L, y);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(...TINTA); doc.text(linhas, L, y + 5.5);
+    y += linhas.length * 4.3 + 10;
+  }
+
+  // ---------- Aprovar pelo celular + assinaturas ----------
+  if (y > 230) { doc.addPage(); y = 20; }
+  y = Math.max(y, 232);
+  const qr = await QR.toDataURL(link, { margin: 0, width: 320, color: { dark: '#232428', light: '#ffffff' } });
+  doc.addImage(qr, 'PNG', L, y, 26, 26);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(...TINTA);
+  doc.text('Aprove pelo celular', L + 31, y + 6);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(...CINZA);
+  doc.text(doc.splitTextToSize('Aponte a câmera para o código ou abra o link enviado no WhatsApp.', 48), L + 31, y + 11.5);
+
+  const sx = L + 92, sw = (R - sx - 6) / 2;
+  doc.setDrawColor(...TINTA); doc.setLineWidth(0.3);
+  [['Cliente', o.cliente_nome], [empresa.nome, 'Responsável']].forEach(([a, b], i) => {
+    const x = sx + i * (sw + 6);
+    doc.line(x, y + 18, x + sw, y + 18);
+    doc.setFontSize(8); doc.setTextColor(...TINTA); doc.text(doc.splitTextToSize(a, sw)[0], x, y + 22.5);
+    doc.setTextColor(...CINZA); doc.text(doc.splitTextToSize(b, sw)[0], x, y + 26.5);
+  });
+
+  // ---------- Rodapé ----------
   const paginas = doc.getNumberOfPages();
   for (let i = 1; i <= paginas; i++) {
     doc.setPage(i);
-    doc.setFontSize(8);
-    doc.setTextColor(...cinza);
-    doc.text('Orçamento feito com VEIO', L, 289);
-    doc.text(`${i}/${paginas}`, R, 289, { align: 'right' });
+    doc.setDrawColor(...LINHA); doc.setLineWidth(0.2); doc.line(L, 284, R, 284);
+    doc.setFontSize(7.5); doc.setTextColor(...CINZA);
+    doc.text(`${empresa.nome}  ·  Orçamento nº ${o.numero}`, L, 289);
+    doc.text(`Feito com VEIO  ·  ${i}/${paginas}`, R, 289, { align: 'right' });
   }
 
   const blob = doc.output('blob');
-  return new File([blob], `orcamento-${orcamento.numero}.pdf`, { type: 'application/pdf' });
+  const primeiro = o.cliente_nome.split(' ')[0].toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '');
+  return new File([blob], `orcamento-${o.numero}${primeiro ? '-' + primeiro : ''}.pdf`, { type: 'application/pdf' });
 }
 
-/** Compartilha o PDF (WhatsApp, e-mail…) se o celular permitir; senão baixa o arquivo. */
+/** Compartilha o PDF (WhatsApp, e-mail…) se o aparelho permitir; senão baixa o arquivo. */
 export async function compartilharOuBaixar(arquivo: File, texto: string): Promise<'compartilhado' | 'baixado'> {
   const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
   if (nav.canShare && nav.canShare({ files: [arquivo] })) {
-    try {
-      await nav.share({ files: [arquivo], text: texto });
-      return 'compartilhado';
-    } catch (e) {
-      if ((e as Error).name === 'AbortError') return 'compartilhado';
-    }
+    try { await nav.share({ files: [arquivo], text: texto }); return 'compartilhado'; }
+    catch (e) { if ((e as Error).name === 'AbortError') return 'compartilhado'; }
   }
   const url = URL.createObjectURL(arquivo);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = arquivo.name;
-  a.click();
+  const a = document.createElement('a'); a.href = url; a.download = arquivo.name; a.click();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
   return 'baixado';
 }

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { supabase, mensagemErro, type Item, type Orcamento } from '../lib/supabase';
-import { lerNumero, moeda, numero, soDigitos, telefoneValido, UNIDADE_CURTA } from '../lib/formato';
+import { supabase, mensagemErro, type Cliente, type Item, type Orcamento } from '../lib/supabase';
+import { formatarTelefone, lerNumero, moeda, numero, soDigitos, telefoneValido, UNIDADE_CURTA } from '../lib/formato';
 import { irPara } from '../lib/rota';
 import { planoAtivo, useDados } from '../lib/dados';
 import { Botao, Campo, Vazio, useAviso } from '../components/UI';
@@ -16,7 +16,7 @@ const novaPeca = (pedra = ''): PecaForm => ({ k: seq++, peca: 'Bancada', livre: 
 const novoServ = (id = ''): ServForm => ({ k: seq++, servico_id: id, qtd: '1' });
 const txt = (n: number | null | undefined) => (n === null || n === undefined ? '' : String(n).replace('.', ','));
 
-export function Editor({ id }: { id?: string }) {
+export function Editor({ id, clienteId }: { id?: string; clienteId?: string }) {
   const { empresa, pedras, servicos } = useDados();
   const avisar = useAviso();
   const pedrasAtivas = pedras.filter((p) => p.ativo);
@@ -28,11 +28,34 @@ export function Editor({ id }: { id?: string }) {
   const [desconto, setDesconto] = useState('');
   const [validade, setValidade] = useState(String(empresa?.validade_dias ?? 7));
   const [obs, setObs] = useState('');
+  const [clienteSel, setClienteSel] = useState<string>('');
+  const [clientes, setClientes] = useState<Cliente[]>([]);
+  const [cond, setCond] = useState(empresa?.cond_pagamento ?? '');
+  const [prazo, setPrazo] = useState(empresa?.prazo_entrega ?? '');
+  const [garantia, setGarantia] = useState(empresa?.garantia ?? '');
   const [pecas, setPecas] = useState<PecaForm[]>(() => [novaPeca(pedrasAtivas[0]?.id ?? '')]);
   const [servs, setServs] = useState<ServForm[]>([]);
   const [erros, setErros] = useState<Record<string, string>>({});
   const [salvando, setSalvando] = useState(false);
   const [sujo, setSujo] = useState(false);
+
+  // Clientes já cadastrados (para escolher rápido).
+  useEffect(() => {
+    supabase.from('clientes').select('id, empresa_id, nome, telefone, criado_em').order('nome').limit(2000)
+      .then(({ data: d }) => {
+        const lista = (d ?? []) as Cliente[];
+        setClientes(lista);
+        if (clienteId && !id) {
+          const c = lista.find((x) => x.id === clienteId);
+          if (c) { setClienteSel(c.id); setCliente(c.nome); setTel(formatarTelefone(c.telefone)); }
+        }
+      });
+  }, [clienteId, id]);
+  const sugestoes = useMemo(() => {
+    const b = cliente.trim().toLowerCase();
+    if (b.length < 2 || clienteSel) return [];
+    return clientes.filter((c) => c.nome.toLowerCase().includes(b) || (c.telefone ?? '').includes(soDigitos(b) || '§')).slice(0, 4);
+  }, [cliente, clientes, clienteSel]);
 
   // Editar: carrega o orçamento existente.
   useEffect(() => {
@@ -44,7 +67,8 @@ export function Editor({ id }: { id?: string }) {
       ]);
       if (o.error || !o.data) { avisar('Orçamento não encontrado.', true); irPara('/orcamentos', true); return; }
       const orc = o.data as Orcamento;
-      setCliente(orc.cliente_nome); setTel(orc.cliente_telefone ?? ''); setObs(orc.observacoes ?? '');
+      setCliente(orc.cliente_nome); setTel(formatarTelefone(orc.cliente_telefone)); setObs(orc.observacoes ?? '');
+      setClienteSel(orc.cliente_id ?? ''); setCond(orc.cond_pagamento ?? ''); setPrazo(orc.prazo_entrega ?? ''); setGarantia(orc.garantia ?? '');
       setDesconto(Number(orc.desconto) ? txt(orc.desconto) : ''); setValidade(String(orc.validade_dias));
       const itens = (i.data ?? []) as Item[];
       setPecas(itens.filter((x) => x.tipo === 'peca').map((x) => ({
@@ -112,6 +136,10 @@ export function Editor({ id }: { id?: string }) {
     const dados = {
       id: id ?? '',
       empresa_id: empresa!.id,
+      cliente_id: clienteSel,
+      cond_pagamento: cond.trim().slice(0, 300),
+      prazo_entrega: prazo.trim().slice(0, 120),
+      garantia: garantia.trim().slice(0, 120),
       cliente_nome: cliente.trim().slice(0, 120),
       cliente_telefone: soDigitos(tel),
       observacoes: obs.trim().slice(0, 1000),
@@ -158,7 +186,18 @@ export function Editor({ id }: { id?: string }) {
       </header>
 
       <section className="cartao pilha entrar">
-        <Campo rotulo="Cliente" value={cliente} onChange={(e) => { setSujo(true); setCliente(e.target.value); }} erro={erros.cliente} maxLength={120} autoComplete="off" placeholder="Nome do cliente" />
+        <div className="pilha-p">
+          <Campo rotulo="Cliente" value={cliente} onChange={(e) => { setSujo(true); setCliente(e.target.value); setClienteSel(''); }} erro={erros.cliente} maxLength={120} autoComplete="off" placeholder="Nome do cliente" ajuda={clienteSel ? 'Cliente já cadastrado' : clientes.length ? 'Digite para buscar seus clientes' : undefined} />
+          {sugestoes.length > 0 && (
+            <div className="cliente-sug" role="list" aria-label="Clientes encontrados">
+              {sugestoes.map((c) => (
+                <button key={c.id} type="button" role="listitem" onClick={() => { setClienteSel(c.id); setCliente(c.nome); setTel(formatarTelefone(c.telefone)); setSujo(true); }}>
+                  {c.nome}<span>{formatarTelefone(c.telefone) || 'sem telefone'}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
         <Campo rotulo="WhatsApp do cliente (opcional)" type="tel" inputMode="tel" value={tel} onChange={(e) => { setSujo(true); setTel(e.target.value); }} erro={erros.tel} maxLength={20} placeholder="(11) 99999-9999" />
       </section>
 
@@ -170,7 +209,7 @@ export function Editor({ id }: { id?: string }) {
         {pecas.map((p, i) => (
           <div key={p.k} className="cartao item-cartao">
             <div className="item-cab">
-              <span className="num">Peça {i + 1}</span>
+              <span className="num-item">Peça {i + 1}</span>
               <button className="btn-icone" onClick={() => { setSujo(true); setPecas((l) => l.filter((x) => x.k !== p.k)); }} aria-label={`Remover peça ${i + 1}`}><IcLixo /></button>
             </div>
             <div className="grade-2">
@@ -219,7 +258,7 @@ export function Editor({ id }: { id?: string }) {
               return (
                 <div key={s.k} className="cartao item-cartao">
                   <div className="item-cab">
-                    <span className="num">Serviço {i + 1}</span>
+                    <span className="num-item">Serviço {i + 1}</span>
                     <button className="btn-icone" onClick={() => { setSujo(true); setServs((l) => l.filter((x) => x.k !== s.k)); }} aria-label={`Remover serviço ${i + 1}`}><IcLixo /></button>
                   </div>
                   <div className="grade-2">
@@ -248,6 +287,14 @@ export function Editor({ id }: { id?: string }) {
           <div className="grade-2">
             <Campo rotulo="Desconto (R$)" inputMode="decimal" value={desconto} onChange={(e) => { setSujo(true); setDesconto(e.target.value); }} erro={erros.desconto} placeholder="0,00" maxLength={12} />
             <Campo rotulo="Validade (dias)" inputMode="numeric" value={validade} onChange={(e) => { setSujo(true); setValidade(e.target.value.replace(/\D/g, '')); }} erro={erros.validade} maxLength={2} />
+          </div>
+          <div className="campo">
+            <label htmlFor="cond">Forma de pagamento</label>
+            <textarea id="cond" className="entrada" style={{ minHeight: 72 }} value={cond} onChange={(e) => { setSujo(true); setCond(e.target.value); }} maxLength={300} placeholder="Ex.: 50% de entrada e 50% na instalação, Pix ou cartão" />
+          </div>
+          <div className="grade-2">
+            <Campo rotulo="Prazo de entrega" value={prazo} onChange={(e) => { setSujo(true); setPrazo(e.target.value); }} maxLength={120} placeholder="Ex.: 15 dias úteis" />
+            <Campo rotulo="Garantia" value={garantia} onChange={(e) => { setSujo(true); setGarantia(e.target.value); }} maxLength={120} placeholder="Ex.: 1 ano" />
           </div>
           <div className="campo">
             <label htmlFor="obs">Observações (vai no PDF)</label>

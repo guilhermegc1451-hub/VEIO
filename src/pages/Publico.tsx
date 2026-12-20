@@ -1,0 +1,135 @@
+import { useEffect, useState } from 'react';
+import { mensagemErro, supabase, urlLogo } from '../lib/supabase';
+import { data, formatarTelefone, linkWhatsApp, moeda, numero, UNIDADE_CURTA } from '../lib/formato';
+import { iniciais } from '../lib/dados';
+import { Botao, Campo, Folha } from '../components/UI';
+import { Veios } from '../components/Veios';
+import { IcAlerta, IcCheckCirc, IcEnviar } from '../components/Icones';
+
+interface Publico {
+  numero: number; cliente_nome: string; status: string; criado_em: string; validade_dias: number;
+  subtotal: number; desconto: number; total: number; observacoes: string | null;
+  cond_pagamento: string | null; prazo_entrega: string | null; garantia: string | null;
+  aprovado_em: string | null; aprovado_por: string | null; vencido: boolean;
+  empresa: { nome: string; telefone: string | null; cidade: string | null; logo_path: string | null };
+  itens: { tipo: string; descricao: string; material: string | null; comprimento_cm: number | null; largura_cm: number | null; quantidade: number; area_m2: number; unidade: string | null; subtotal: number }[];
+}
+
+export function Publico({ token }: { token: string }) {
+  const [o, setO] = useState<Publico | null | undefined>(undefined);
+  const [aprovar, setAprovar] = useState(false);
+  const [nome, setNome] = useState('');
+  const [erro, setErro] = useState('');
+  const [enviando, setEnviando] = useState(false);
+
+  async function carregar() {
+    const { data: d, error } = await supabase.rpc('orcamento_publico', { p_token: token });
+    setO(error ? null : (d as Publico | null));
+  }
+  useEffect(() => { carregar(); document.title = 'Orçamento'; }, [token]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (o) { document.title = `Orçamento nº ${o.numero} · ${o.empresa.nome}`; setNome((n) => n || o.cliente_nome); } }, [o]);
+
+  async function confirmar() {
+    if (nome.trim().length < 2) { setErro('Digite seu nome.'); return; }
+    setEnviando(true);
+    const { error } = await supabase.rpc('aprovar_orcamento', { p_token: token, p_nome: nome.trim().slice(0, 120) });
+    setEnviando(false);
+    if (error) { setErro(mensagemErro(error)); return; }
+    setAprovar(false);
+    carregar();
+  }
+
+  if (o === undefined) return <div className="publico"><div className="publico-topo" style={{ minHeight: 180 }} /><div className="publico-corpo"><div className="esqueleto" style={{ height: 260 }} /></div></div>;
+  if (o === null) {
+    return (
+      <main className="auth-form" style={{ minHeight: '100dvh' }}>
+        <div className="auth-caixa" style={{ textAlign: 'center', justifyItems: 'center' }}>
+          <IcAlerta width={40} height={40} />
+          <h1>Orçamento não encontrado</h1>
+          <p className="sub">O link pode estar incompleto. Peça para a marmoraria enviar de novo.</p>
+        </div>
+      </main>
+    );
+  }
+
+  const logo = urlLogo(o.empresa.logo_path);
+  const zap = o.empresa.telefone ? linkWhatsApp(o.empresa.telefone, `Olá! Vi o orçamento nº ${o.numero} e gostaria de conversar.`) : null;
+  const vence = new Date(new Date(o.criado_em).getTime() + o.validade_dias * 86400000);
+  const podeAprovar = !o.aprovado_em && !o.vencido && (o.status === 'rascunho' || o.status === 'enviado');
+
+  return (
+    <div className="publico">
+      <header className="publico-topo">
+        <Veios variante={2} />
+        <div className="marca entrar">
+          {logo ? <img src={logo} alt="" /> : <span className="ini" aria-hidden="true">{iniciais(o.empresa.nome)}</span>}
+          <div>
+            <h1>{o.empresa.nome}</h1>
+            <p>{[formatarTelefone(o.empresa.telefone), o.empresa.cidade].filter(Boolean).join(' · ')}</p>
+          </div>
+        </div>
+      </header>
+
+      <main className="publico-corpo">
+        <section className="cartao entrar-2" aria-labelledby="t-orc">
+          <p className="sobrancelha">Orçamento nº {o.numero}</p>
+          <h2 id="t-orc" style={{ marginTop: 4 }}>Olá, {o.cliente_nome.split(' ')[0]}!</h2>
+          <p className="sub" style={{ marginTop: 4 }}>Emitido em {data(o.criado_em)} · válido até {vence.toLocaleDateString('pt-BR')}</p>
+
+          <div className="tabela-itens" style={{ marginTop: 12 }}>
+            {o.itens.map((i, k) => (
+              <div key={k}>
+                <span className="d">{i.descricao}{i.tipo === 'peca' && i.material ? ` · ${i.material}` : ''}</span>
+                <span className="v">{moeda(i.subtotal)}</span>
+                <span className="m">{i.tipo === 'peca'
+                  ? `${numero(i.comprimento_cm)} × ${numero(i.largura_cm)} cm${Number(i.quantidade) !== 1 ? ` × ${numero(i.quantidade)}` : ''} · ${numero(i.area_m2)} m²`
+                  : `${numero(i.quantidade)} ${UNIDADE_CURTA[i.unidade ?? 'un'] ?? ''}`}</span>
+              </div>
+            ))}
+          </div>
+          <div style={{ marginTop: 12 }}>
+            {Number(o.desconto) > 0 && <>
+              <div className="linha-kv"><span>Subtotal</span><span>{moeda(o.subtotal)}</span></div>
+              <div className="linha-kv"><span>Desconto</span><span>− {moeda(o.desconto)}</span></div>
+            </>}
+            <div className="resumo-total"><span className="rotulo">Total</span><span className="val">{moeda(o.total)}</span></div>
+          </div>
+        </section>
+
+        {(o.cond_pagamento || o.prazo_entrega || o.garantia || o.observacoes) && (
+          <section className="cartao entrar-3" aria-label="Condições">
+            {o.cond_pagamento && <div className="linha-kv"><span>Pagamento</span><strong>{o.cond_pagamento}</strong></div>}
+            {o.prazo_entrega && <div className="linha-kv"><span>Prazo</span><strong>{o.prazo_entrega}</strong></div>}
+            {o.garantia && <div className="linha-kv"><span>Garantia</span><strong>{o.garantia}</strong></div>}
+            {o.observacoes && <p style={{ marginTop: 10, color: 'var(--ink-2)', whiteSpace: 'pre-wrap' }}>{o.observacoes}</p>}
+          </section>
+        )}
+
+        <section className="entrar-4 pilha-p" aria-live="polite">
+          {o.aprovado_em ? (
+            <div className="alerta alerta-ok"><IcCheckCirc /><span>Orçamento aprovado por <strong>{o.aprovado_por}</strong> em {data(o.aprovado_em)}. A {o.empresa.nome} já foi avisada.</span></div>
+          ) : o.vencido ? (
+            <div className="alerta alerta-aviso"><IcAlerta /><span>Este orçamento passou da validade. Fale com a marmoraria para atualizar os valores.</span></div>
+          ) : !podeAprovar ? (
+            <div className="alerta alerta-info"><IcAlerta /><span>Este orçamento já foi respondido.</span></div>
+          ) : (
+            <button className="btn btn-ok btn-bloco" style={{ minHeight: 56, fontSize: '1rem' }} onClick={() => { setErro(''); setAprovar(true); }}><IcCheckCirc />Aprovar orçamento</button>
+          )}
+          {zap && <a className="btn btn-secundario btn-bloco" href={zap} target="_blank" rel="noopener noreferrer"><IcEnviar />Falar com a marmoraria</a>}
+        </section>
+
+        <p className="publico-rodape">Orçamento feito com <strong>VEIO</strong></p>
+      </main>
+
+      {aprovar && (
+        <Folha titulo="Aprovar orçamento" fechar={() => setAprovar(false)}>
+          <form className="pilha" onSubmit={(e) => { e.preventDefault(); confirmar(); }} noValidate>
+            <p style={{ color: 'var(--ink-2)' }}>Ao confirmar, você aprova o orçamento nº {o.numero} de <strong>{moeda(o.total)}</strong>. A {o.empresa.nome} entra em contato para combinar a medição e o pagamento.</p>
+            <Campo rotulo="Seu nome" value={nome} onChange={(e) => setNome(e.target.value)} erro={erro} maxLength={120} autoComplete="name" />
+            <Botao type="submit" carregando={enviando} className="btn btn-ok btn-bloco">Confirmar aprovação</Botao>
+          </form>
+        </Folha>
+      )}
+    </div>
+  );
+}

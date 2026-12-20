@@ -3,6 +3,7 @@ import { supabase, mensagemErro } from '../lib/supabase';
 import { avaliarSenha, emailValido } from '../lib/formato';
 import { Botao, Campo, CampoSenha } from '../components/UI';
 import { IcAlerta, IcEmail, IcOk } from '../components/Icones';
+import { Veios } from '../components/Veios';
 
 type Modo = 'entrar' | 'criar' | 'esqueci' | 'nova-senha' | 'confira-email';
 
@@ -99,18 +100,14 @@ export function Auth({ recuperacao, aoTrocarSenha }: { recuperacao?: boolean; ao
           <h2>Orçamento de marmoraria em 1 minuto.</h2>
           <p>Escolha a pedra, digite as medidas e envie o PDF pelo WhatsApp. O cálculo é feito para você.</p>
         </div>
-        <svg className="veios" viewBox="0 0 600 800" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M-20 180 C 120 140, 220 260, 380 200 S 560 120, 640 170" stroke="#fff" strokeWidth="1.5" fill="none" />
-          <path d="M-20 520 C 140 470, 260 600, 420 540 S 560 470, 640 500" stroke="#fff" strokeWidth="1" fill="none" />
-          <path d="M-20 700 C 160 660, 300 760, 640 690" stroke="#fff" strokeWidth="0.8" fill="none" />
-        </svg>
+        <Veios />
         <p className="entrar-3" style={{ fontSize: '0.8125rem' }}>Seus dados ficam protegidos e separados de outras marmorarias.</p>
       </aside>
 
       <section className="auth-form">
         <div className="auth-caixa entrar">
           <div className="auth-topo">
-            <img src="/logo-veio.png" alt="VEIO" width={112} height={36} />
+            <img src="/logo-veio.png" alt="VEIO" width={112} height={36} className="logo-escura" />
             <h1>{titulos[modo][0]}</h1>
             {titulos[modo][1] && <p>{titulos[modo][1]}</p>}
           </div>

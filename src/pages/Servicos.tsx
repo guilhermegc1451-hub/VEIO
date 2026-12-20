@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { supabase, mensagemErro, type Servico, type Unidade } from '../lib/supabase';
 import { lerNumero, moeda, UNIDADE, UNIDADE_CURTA } from '../lib/formato';
 import { useDados } from '../lib/dados';
+import { AbasCatalogo } from './Catalogo';
 import { Botao, Campo, Folha, Vazio, useAviso } from '../components/UI';
 import { IcMais, IcServicos } from '../components/Icones';
 
@@ -67,11 +68,12 @@ export function Servicos() {
     <>
       <header className="topo entrar">
         <div>
-          <h1>Serviços</h1>
+          <h1>Catálogo</h1>
           <p className="sub">Acabamentos, recortes e instalação</p>
         </div>
         {servicos.length > 0 && <button className="btn btn-primario" onClick={() => abrir()}><IcMais />Novo</button>}
       </header>
+      <AbasCatalogo atual="servicos" />
 
       {servicos.length === 0 ? (
         <Vazio icone={<IcServicos />} titulo="Nenhum serviço cadastrado" texto="Toque numa sugestão abaixo e coloque o seu preço, ou crie um do zero."

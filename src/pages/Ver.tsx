@@ -1,30 +1,37 @@
-import { useCallback, useEffect, useState } from 'react';
-import { supabase, mensagemErro, type Item, type Orcamento, type Status } from '../lib/supabase';
-import { data, formatarTelefone, linkWhatsApp, moeda, numero, STATUS, UNIDADE_CURTA } from '../lib/formato';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { CAMPOS_ORC, linkPublico, mensagemErro, supabase, urlLogo, type Item, type Orcamento, type Pagamento, type Status } from '../lib/supabase';
+import { data, formatarTelefone, lerNumero, linkWhatsApp, moeda, numero, STATUS, UNIDADE_CURTA } from '../lib/formato';
 import { irPara } from '../lib/rota';
 import { planoAtivo, useDados } from '../lib/dados';
 import { compartilharOuBaixar, gerarPdf } from '../lib/pdf';
-import { Botao, Folha, useAviso } from '../components/UI';
-import { IcCopiar, IcEditar, IcEnviar, IcLixo, IcPdf, IcVoltar } from '../components/Icones';
+import { comprimir } from '../lib/imagem';
+import { Botao, Campo, Folha, useAviso } from '../components/UI';
+import { IcCamera, IcCheckCirc, IcCopiar, IcDinheiro, IcEditar, IcEnviar, IcLink, IcLixo, IcMais, IcOlho, IcPdf, IcVoltar } from '../components/Icones';
 
 const ORDEM: Status[] = ['rascunho', 'enviado', 'aprovado', 'producao', 'instalado', 'recusado'];
+const FORMAS: Record<string, string> = { pix: 'Pix', dinheiro: 'Dinheiro', cartao: 'Cartão', boleto: 'Boleto', transferencia: 'Transferência', outro: 'Outro' };
+const quando = (iso: string) => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
 export function Ver({ id }: { id: string }) {
   const { empresa, pedras, servicos } = useDados();
   const avisar = useAviso();
   const [orc, setOrc] = useState<Orcamento | null>(null);
   const [itens, setItens] = useState<Item[]>([]);
-  const [ocupado, setOcupado] = useState<'' | 'pdf' | 'zap' | 'dup' | 'apagar'>('');
+  const [pagamentos, setPagamentos] = useState<Pagamento[]>([]);
+  const [ocupado, setOcupado] = useState<'' | 'pdf' | 'zap' | 'dup' | 'apagar' | 'pag' | 'foto'>('');
   const [confirmar, setConfirmar] = useState(false);
+  const [novoPag, setNovoPag] = useState(false);
 
   const carregar = useCallback(async () => {
-    const [o, i] = await Promise.all([
-      supabase.from('orcamentos').select('*').eq('id', id).maybeSingle(),
+    const [o, i, p] = await Promise.all([
+      supabase.from('orcamentos').select(CAMPOS_ORC).eq('id', id).maybeSingle(),
       supabase.from('orcamento_itens').select('*').eq('orcamento_id', id).order('ordem'),
+      supabase.from('pagamentos').select('id, orcamento_id, valor, forma, pago_em, observacao').eq('orcamento_id', id).order('pago_em'),
     ]);
     if (o.error || !o.data) { avisar('Orçamento não encontrado.', true); irPara('/orcamentos', true); return; }
     setOrc(o.data as Orcamento);
     setItens((i.data ?? []) as Item[]);
+    setPagamentos(((p.data ?? []) as Pagamento[]).map((x) => ({ ...x, valor: Number(x.valor) })));
   }, [id, avisar]);
   useEffect(() => { carregar(); }, [carregar]);
 
@@ -36,30 +43,41 @@ export function Ver({ id }: { id: string }) {
     if (error) { setOrc({ ...orc, status: anterior }); avisar(mensagemErro(error), true); }
   }
 
+  const link = orc ? linkPublico(orc.token_publico) : '';
   const textoZap = (o: Orcamento) =>
-    `Olá, ${o.cliente_nome}! Segue o orçamento nº ${o.numero} da ${empresa?.nome}.\nTotal: ${moeda(o.total)}\nVálido por ${o.validade_dias} dias.`;
+    `Olá, ${o.cliente_nome}! Segue o orçamento nº ${o.numero} da ${empresa?.nome}.\n\nTotal: ${moeda(o.total)}\nVálido por ${o.validade_dias} dias.\n\nVeja os detalhes e aprove pelo link:\n${link}`;
 
-  async function pdf(enviar: boolean) {
+  async function montarPdf() {
+    return gerarPdf({ empresa: empresa!, orcamento: orc!, itens, pedras, servicos, logoUrl: urlLogo(empresa!.logo_path), link });
+  }
+
+  async function enviarZap() {
     if (!orc || !empresa) return;
-    setOcupado(enviar ? 'zap' : 'pdf');
+    setOcupado('zap');
     try {
-      const arquivo = await gerarPdf({ empresa, orcamento: orc, itens, pedras, servicos });
-      if (enviar) {
-        const r = await compartilharOuBaixar(arquivo, textoZap(orc));
-        // Sem compartilhar arquivo no aparelho: abre o WhatsApp com a mensagem (o PDF já foi baixado).
-        if (r === 'baixado') window.open(linkWhatsApp(orc.cliente_telefone, textoZap(orc) + '\n(PDF em anexo)'), '_blank', 'noopener,noreferrer');
-        if (orc.status === 'rascunho') await mudarStatus('enviado');
-      } else {
-        const url = URL.createObjectURL(arquivo);
-        const a = document.createElement('a');
-        a.href = url; a.download = arquivo.name; a.click();
-        setTimeout(() => URL.revokeObjectURL(url), 2000);
-      }
-    } catch {
-      avisar('Não foi possível gerar o PDF.', true);
-    } finally {
-      setOcupado('');
-    }
+      const arquivo = await montarPdf();
+      const r = await compartilharOuBaixar(arquivo, textoZap(orc));
+      if (r === 'baixado') window.open(linkWhatsApp(orc.cliente_telefone, textoZap(orc)), '_blank', 'noopener,noreferrer');
+      if (orc.status === 'rascunho') await mudarStatus('enviado');
+    } catch { avisar('Não foi possível gerar o PDF.', true); }
+    finally { setOcupado(''); }
+  }
+
+  async function baixarPdf() {
+    if (!orc || !empresa) return;
+    setOcupado('pdf');
+    try {
+      const arquivo = await montarPdf();
+      const url = URL.createObjectURL(arquivo);
+      const a = document.createElement('a'); a.href = url; a.download = arquivo.name; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+    } catch { avisar('Não foi possível gerar o PDF.', true); }
+    finally { setOcupado(''); }
+  }
+
+  async function copiarLink() {
+    try { await navigator.clipboard.writeText(link); avisar('Link copiado. Cole no WhatsApp do cliente.'); }
+    catch { window.prompt('Copie o link:', link); }
   }
 
   async function duplicar() {
@@ -67,8 +85,9 @@ export function Ver({ id }: { id: string }) {
     setOcupado('dup');
     const { data: novo, error } = await supabase.rpc('salvar_orcamento', {
       dados: {
-        id: '', empresa_id: empresa.id, cliente_nome: orc.cliente_nome, cliente_telefone: orc.cliente_telefone ?? '',
+        id: '', empresa_id: empresa.id, cliente_id: orc.cliente_id ?? '', cliente_nome: orc.cliente_nome, cliente_telefone: orc.cliente_telefone ?? '',
         observacoes: orc.observacoes ?? '', desconto: Number(orc.desconto), validade_dias: orc.validade_dias,
+        cond_pagamento: orc.cond_pagamento ?? '', prazo_entrega: orc.prazo_entrega ?? '', garantia: orc.garantia ?? '',
         itens: itens.map((i) => ({ tipo: i.tipo, descricao: i.descricao, pedra_id: i.pedra_id ?? '', servico_id: i.servico_id ?? '', comprimento_cm: i.comprimento_cm ?? '', largura_cm: i.largura_cm ?? '', quantidade: i.quantidade })),
       },
     });
@@ -81,6 +100,8 @@ export function Ver({ id }: { id: string }) {
   async function apagar() {
     if (!orc) return;
     setOcupado('apagar');
+    const { data: arquivos } = await supabase.storage.from('fotos').list(`${orc.empresa_id}/${orc.id}`, { limit: 100 });
+    if (arquivos?.length) await supabase.storage.from('fotos').remove(arquivos.map((a) => `${orc.empresa_id}/${orc.id}/${a.name}`));
     const { error } = await supabase.from('orcamentos').delete().eq('id', orc.id);
     setOcupado('');
     if (error) { avisar(mensagemErro(error), true); return; }
@@ -90,6 +111,11 @@ export function Ver({ id }: { id: string }) {
   }
 
   if (!orc) return <div className="lista">{[0, 1, 2].map((i) => <div key={i} className="esqueleto" />)}</div>;
+
+  const pago = pagamentos.reduce((s, p) => s + p.valor, 0);
+  const falta = Math.max(Number(orc.total) - pago, 0);
+  const pct = Number(orc.total) > 0 ? Math.min(100, (pago / Number(orc.total)) * 100) : 0;
+  const aprovado = ['aprovado', 'producao', 'instalado'].includes(orc.status);
 
   return (
     <>
@@ -104,9 +130,15 @@ export function Ver({ id }: { id: string }) {
         <span className={`selo ${STATUS[orc.status].classe}`}>{STATUS[orc.status].rotulo}</span>
       </header>
 
+      {orc.aprovado_em ? (
+        <div className="alerta alerta-ok entrar" role="status" style={{ marginBottom: 12 }}><IcCheckCirc /><span><strong>{orc.aprovado_por}</strong> aprovou pelo link em {quando(orc.aprovado_em)}.</span></div>
+      ) : orc.visto_em ? (
+        <div className="alerta alerta-info entrar" role="status" style={{ marginBottom: 12 }}><IcOlho /><span>O cliente abriu o orçamento em {quando(orc.visto_em)}. Bom momento para chamar no WhatsApp.</span></div>
+      ) : null}
+
       <section className="cartao entrar">
-        <p className="rotulo">{orc.cliente_nome}</p>
-        {orc.cliente_telefone && <p className="sub" style={{ color: 'var(--ink-3)' }}>{formatarTelefone(orc.cliente_telefone)}</p>}
+        <button className="link" style={{ fontSize: '1rem', textDecoration: 'none' }} onClick={() => orc.cliente_id && irPara(`/clientes/${orc.cliente_id}`)}>{orc.cliente_nome}</button>
+        {orc.cliente_telefone && <p className="sub">{formatarTelefone(orc.cliente_telefone)}</p>}
         <div className="tabela-itens" style={{ marginTop: 8 }}>
           {itens.map((i) => {
             const nome = i.tipo === 'peca' ? pedras.find((p) => p.id === i.pedra_id)?.nome : servicos.find((s) => s.id === i.servico_id)?.nome;
@@ -115,11 +147,9 @@ export function Ver({ id }: { id: string }) {
               <div key={i.id}>
                 <span className="d">{i.descricao}{i.tipo === 'peca' && nome ? ` · ${nome}` : ''}</span>
                 <span className="v">{moeda(i.subtotal)}</span>
-                <span className="m">
-                  {i.tipo === 'peca'
-                    ? `${numero(i.comprimento_cm)} × ${numero(i.largura_cm)} cm × ${numero(i.quantidade)} = ${numero(i.area_m2)} m² a ${moeda(i.preco_unit)}/m²`
-                    : `${numero(i.quantidade)} ${UNIDADE_CURTA[un]} a ${moeda(i.preco_unit)}`}
-                </span>
+                <span className="m">{i.tipo === 'peca'
+                  ? `${numero(i.comprimento_cm)} × ${numero(i.largura_cm)} cm × ${numero(i.quantidade)} = ${numero(i.area_m2)} m² a ${moeda(i.preco_unit)}/m²`
+                  : `${numero(i.quantidade)} ${UNIDADE_CURTA[un]} a ${moeda(i.preco_unit)}`}</span>
               </div>
             );
           })}
@@ -129,40 +159,184 @@ export function Ver({ id }: { id: string }) {
           {Number(orc.desconto) > 0 && <div className="linha-kv"><span>Desconto</span><span>− {moeda(orc.desconto)}</span></div>}
           <div className="resumo-total"><span className="rotulo">Total</span><span className="val">{moeda(orc.total)}</span></div>
         </div>
+        {(orc.cond_pagamento || orc.prazo_entrega || orc.garantia) && (
+          <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--line)' }}>
+            {orc.cond_pagamento && <div className="linha-kv"><span>Pagamento</span><strong>{orc.cond_pagamento}</strong></div>}
+            {orc.prazo_entrega && <div className="linha-kv"><span>Prazo</span><strong>{orc.prazo_entrega}</strong></div>}
+            {orc.garantia && <div className="linha-kv"><span>Garantia</span><strong>{orc.garantia}</strong></div>}
+          </div>
+        )}
         {orc.observacoes && <p style={{ marginTop: 14, color: 'var(--ink-2)', fontSize: '0.9375rem', whiteSpace: 'pre-wrap' }}>{orc.observacoes}</p>}
       </section>
 
       <div className="acoes entrar-2">
-        <Botao className="btn btn-primario btn-bloco" carregando={ocupado === 'zap'} onClick={() => pdf(true)}><IcEnviar />Enviar pelo WhatsApp</Botao>
+        <Botao className="btn btn-primario btn-bloco" carregando={ocupado === 'zap'} onClick={enviarZap}><IcEnviar />Enviar pelo WhatsApp</Botao>
         <div className="acoes-2">
-          <Botao className="btn btn-secundario" carregando={ocupado === 'pdf'} onClick={() => pdf(false)}><IcPdf />Baixar PDF</Botao>
-          <button className="btn btn-secundario" onClick={() => irPara(`/orcamentos/${orc.id}/editar`)}><IcEditar />Editar</button>
+          <Botao className="btn btn-secundario" carregando={ocupado === 'pdf'} onClick={baixarPdf}><IcPdf />Baixar PDF</Botao>
+          <button className="btn btn-secundario" onClick={copiarLink}><IcLink />Copiar link</button>
         </div>
+        <button className="btn btn-fantasma" onClick={() => irPara(`/orcamentos/${orc.id}/editar`)}><IcEditar />Editar orçamento</button>
       </div>
 
       <section className="secao entrar-3" aria-labelledby="t-status">
         <h2 className="rotulo" id="t-status">Situação</h2>
         <div className="status-grade" role="group" aria-labelledby="t-status">
-          {ORDEM.map((s) => (
-            <button key={s} className="chip" aria-pressed={orc.status === s} onClick={() => mudarStatus(s)}>{STATUS[s].rotulo}</button>
+          {ORDEM.map((s) => <button key={s} className="chip" aria-pressed={orc.status === s} onClick={() => mudarStatus(s)}>{STATUS[s].rotulo}</button>)}
+        </div>
+      </section>
+
+      <section className="secao entrar-3" aria-labelledby="t-pag">
+        <div className="secao-cab">
+          <h2 className="rotulo" id="t-pag">Pagamentos</h2>
+          <button className="btn btn-secundario btn-pequeno" onClick={() => setNovoPag(true)}><IcMais />Lançar</button>
+        </div>
+        <div className="cartao pilha-p">
+          <div className="linha-kv" style={{ padding: 0 }}><span>Recebido</span><strong className="num">{moeda(pago)} de {moeda(orc.total)}</strong></div>
+          <div className="progresso" aria-hidden="true"><span style={{ width: `${pct}%` }} /></div>
+          <p className="sub">{falta > 0.009 ? `Falta receber ${moeda(falta)}` : pago > 0 ? 'Totalmente pago' : aprovado ? 'Nenhum pagamento lançado ainda' : 'Lance o sinal quando o cliente pagar'}</p>
+          {pagamentos.map((p) => (
+            <div key={p.id} className="linha-kv" style={{ borderTop: '1px solid var(--line)', paddingTop: 10, alignItems: 'center' }}>
+              <span>{new Date(p.pago_em + 'T12:00:00').toLocaleDateString('pt-BR')} · {FORMAS[p.forma] ?? p.forma}{p.observacao ? ` · ${p.observacao}` : ''}</span>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                <strong className="num">{moeda(p.valor)}</strong>
+                <button className="btn-icone" aria-label={`Apagar pagamento de ${moeda(p.valor)}`} onClick={async () => {
+                  const { error } = await supabase.from('pagamentos').delete().eq('id', p.id);
+                  if (error) avisar(mensagemErro(error), true); else carregar();
+                }}><IcLixo /></button>
+              </span>
+            </div>
           ))}
         </div>
       </section>
 
-      <div className="acoes-2" style={{ marginTop: 24 }}>
+      <Fotos empresaId={orc.empresa_id} orcamentoId={orc.id} />
+
+      <div className="acoes-2" style={{ marginTop: 28 }}>
         <Botao className="btn btn-fantasma" carregando={ocupado === 'dup'} onClick={duplicar} disabled={!planoAtivo(empresa)}><IcCopiar />Duplicar</Botao>
         <button className="btn btn-perigo" onClick={() => setConfirmar(true)}><IcLixo />Apagar</button>
       </div>
 
+      {novoPag && <FolhaPagamento orc={orc} falta={falta} fechar={() => setNovoPag(false)} salvo={() => { setNovoPag(false); carregar(); }} />}
+
       {confirmar && (
         <Folha titulo="Apagar orçamento?" fechar={() => setConfirmar(false)}>
-          <p style={{ color: 'var(--ink-2)' }}>O orçamento #{orc.numero} de {orc.cliente_nome} será apagado. Isso não pode ser desfeito.</p>
+          <p style={{ color: 'var(--ink-2)' }}>O orçamento #{orc.numero} de {orc.cliente_nome}, com pagamentos e fotos, será apagado. Isso não pode ser desfeito.</p>
           <div className="acoes">
-            <Botao className="btn btn-primario btn-bloco" style={{ background: 'var(--danger)' }} carregando={ocupado === 'apagar'} onClick={apagar}>Apagar definitivamente</Botao>
+            <Botao className="btn btn-perigo-cheio btn-bloco" carregando={ocupado === 'apagar'} onClick={apagar}>Apagar definitivamente</Botao>
             <button className="btn btn-secundario btn-bloco" onClick={() => setConfirmar(false)}>Cancelar</button>
           </div>
         </Folha>
       )}
     </>
+  );
+}
+
+function FolhaPagamento({ orc, falta, fechar, salvo }: { orc: Orcamento; falta: number; fechar: () => void; salvo: () => void }) {
+  const avisar = useAviso();
+  const [valor, setValor] = useState(falta > 0 ? String(falta.toFixed(2)).replace('.', ',') : '');
+  const [forma, setForma] = useState('pix');
+  const [dia, setDia] = useState(new Date().toLocaleDateString('sv-SE'));
+  const [obs, setObs] = useState('');
+  const [erro, setErro] = useState('');
+  const [salvando, setSalvando] = useState(false);
+  async function salvar() {
+    const v = lerNumero(valor);
+    if (!(v > 0 && v <= 10000000)) { setErro('Digite o valor recebido.'); return; }
+    setSalvando(true);
+    const { error } = await supabase.from('pagamentos').insert({ empresa_id: orc.empresa_id, orcamento_id: orc.id, valor: v, forma, pago_em: dia, observacao: obs.trim().slice(0, 200) || null });
+    setSalvando(false);
+    if (error) { avisar(mensagemErro(error), true); return; }
+    avisar('Pagamento lançado.');
+    salvo();
+  }
+  return (
+    <Folha titulo="Lançar pagamento" fechar={fechar}>
+      <form className="pilha" onSubmit={(e) => { e.preventDefault(); salvar(); }} noValidate>
+        <Campo rotulo="Valor recebido (R$)" inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} erro={erro} maxLength={14} ajuda={falta > 0 ? `Falta ${moeda(falta)}` : undefined} />
+        <div className="grade-2">
+          <div className="campo">
+            <label htmlFor="forma">Forma</label>
+            <select id="forma" className="entrada" value={forma} onChange={(e) => setForma(e.target.value)}>
+              {Object.entries(FORMAS).map(([v, r]) => <option key={v} value={v}>{r}</option>)}
+            </select>
+          </div>
+          <Campo rotulo="Data" type="date" value={dia} onChange={(e) => setDia(e.target.value)} />
+        </div>
+        <Campo rotulo="Observação (opcional)" value={obs} onChange={(e) => setObs(e.target.value)} maxLength={200} placeholder="Ex.: sinal" />
+        <Botao type="submit" carregando={salvando} className="btn btn-primario btn-bloco"><IcDinheiro />Lançar</Botao>
+      </form>
+    </Folha>
+  );
+}
+
+function Fotos({ empresaId, orcamentoId }: { empresaId: string; orcamentoId: string }) {
+  const avisar = useAviso();
+  const pasta = `${empresaId}/${orcamentoId}`;
+  const [fotos, setFotos] = useState<{ nome: string; url: string }[] | null>(null);
+  const [enviando, setEnviando] = useState(0);
+  const [aberta, setAberta] = useState<{ nome: string; url: string } | null>(null);
+  const input = useRef<HTMLInputElement>(null);
+
+  const carregar = useCallback(async () => {
+    const { data: lista } = await supabase.storage.from('fotos').list(pasta, { limit: 60, sortBy: { column: 'name', order: 'asc' } });
+    const nomes = (lista ?? []).filter((f) => f.name && !f.name.startsWith('.')).map((f) => f.name);
+    if (!nomes.length) { setFotos([]); return; }
+    const { data: urls } = await supabase.storage.from('fotos').createSignedUrls(nomes.map((n) => `${pasta}/${n}`), 3600);
+    setFotos(nomes.map((n, i) => ({ nome: n, url: urls?.[i]?.signedUrl ?? '' })).filter((f) => f.url));
+  }, [pasta]);
+  useEffect(() => { carregar(); }, [carregar]);
+
+  async function enviar(arquivos: FileList | null) {
+    if (!arquivos?.length) return;
+    const lista = Array.from(arquivos).slice(0, 10);
+    if ((fotos?.length ?? 0) + lista.length > 40) { avisar('Limite de 40 fotos por orçamento.', true); return; }
+    setEnviando(lista.length);
+    for (const a of lista) {
+      try {
+        const blob = await comprimir(a);
+        const nome = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+        const { error } = await supabase.storage.from('fotos').upload(`${pasta}/${nome}`, blob, { contentType: 'image/jpeg', upsert: false });
+        if (error) throw error;
+      } catch (e) {
+        avisar((e as Error).message === 'FORMATO' ? 'Formato de imagem não aceito.' : mensagemErro(e), true);
+      }
+      setEnviando((n) => n - 1);
+    }
+    if (input.current) input.current.value = '';
+    carregar();
+  }
+
+  async function apagar(nome: string) {
+    const { error } = await supabase.storage.from('fotos').remove([`${pasta}/${nome}`]);
+    if (error) { avisar(mensagemErro(error), true); return; }
+    setAberta(null);
+    carregar();
+  }
+
+  return (
+    <section className="secao entrar-4" aria-labelledby="t-fotos">
+      <div className="secao-cab">
+        <h2 className="rotulo" id="t-fotos">Fotos da obra</h2>
+        {fotos && fotos.length > 0 && <span className="sub">{fotos.length}</span>}
+      </div>
+      <div className="fotos">
+        <button className="foto foto-add" onClick={() => input.current?.click()} disabled={enviando > 0}>
+          {enviando > 0 ? <span className="girando" aria-hidden="true" /> : <IcCamera />}
+          {enviando > 0 ? `Enviando ${enviando}…` : 'Adicionar'}
+        </button>
+        {fotos === null && [0, 1].map((i) => <div key={i} className="foto esqueleto" style={{ height: 'auto' }} />)}
+        {fotos?.map((f) => (
+          <button key={f.nome} className="foto" onClick={() => setAberta(f)} aria-label="Ver foto"><img src={f.url} alt="" loading="lazy" /></button>
+        ))}
+      </div>
+      <input ref={input} type="file" accept="image/*" multiple hidden onChange={(e) => enviar(e.target.files)} />
+      <p className="sub">Medição, peça pronta, instalação. Só a sua marmoraria vê estas fotos.</p>
+      {aberta && (
+        <Folha titulo="Foto da obra" fechar={() => setAberta(null)}>
+          <img className="foto-grande" src={aberta.url} alt="Foto da obra" />
+          <div className="acoes"><button className="btn btn-perigo btn-bloco" onClick={() => apagar(aberta.nome)}><IcLixo />Apagar foto</button></div>
+        </Folha>
+      )}
+    </section>
   );
 }

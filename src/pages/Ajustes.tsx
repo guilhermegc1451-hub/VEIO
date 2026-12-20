@@ -1,31 +1,49 @@
-import { useEffect, useState } from 'react';
-import { supabase, mensagemErro } from '../lib/supabase';
+import { useEffect, useRef, useState } from 'react';
+import { mensagemErro, supabase, urlLogo } from '../lib/supabase';
 import { avaliarSenha, data, formatarTelefone, soDigitos, telefoneValido } from '../lib/formato';
 import { diasDeTeste, useDados } from '../lib/dados';
+import { useTema, type Tema } from '../lib/tema';
+import { prepararLogo } from '../lib/imagem';
 import { Botao, Campo, CampoSenha, Folha, useAviso } from '../components/UI';
-import { IcCadeado, IcSair } from '../components/Icones';
+import { IcCadeado, IcImagem, IcLixo, IcSair } from '../components/Icones';
 
 const PLANOS: Record<string, string> = { teste: 'Teste grátis', basico: 'Básico', pro: 'Pro', bloqueado: 'Bloqueado' };
 
 export function Ajustes() {
   const { empresa, recarregar } = useDados();
   const avisar = useAviso();
+  const { tema, setTema } = useTema();
   const [nome, setNome] = useState(empresa?.nome ?? '');
   const [tel, setTel] = useState(formatarTelefone(empresa?.telefone));
   const [cidade, setCidade] = useState(empresa?.cidade ?? '');
   const [doc, setDoc] = useState(empresa?.documento ?? '');
   const [validade, setValidade] = useState(String(empresa?.validade_dias ?? 7));
+  const [cond, setCond] = useState(empresa?.cond_pagamento ?? '');
+  const [prazo, setPrazo] = useState(empresa?.prazo_entrega ?? '');
+  const [garantia, setGarantia] = useState(empresa?.garantia ?? '');
   const [erros, setErros] = useState<Record<string, string>>({});
-  const [salvando, setSalvando] = useState(false);
+  const [salvando, setSalvando] = useState<'' | 'dados' | 'cond' | 'logo' | 'senha'>('');
   const [email, setEmail] = useState('');
   const [trocarSenha, setTrocarSenha] = useState(false);
   const [senha, setSenha] = useState('');
   const [senha2, setSenha2] = useState('');
   const [erroSenha, setErroSenha] = useState<Record<string, string>>({});
+  const inputLogo = useRef<HTMLInputElement>(null);
+  const logo = urlLogo(empresa?.logo_path);
 
   useEffect(() => { supabase.auth.getUser().then(({ data: d }) => setEmail(d.user?.email ?? '')); }, []);
 
-  async function salvar() {
+  async function atualizar(campos: Record<string, unknown>, tipo: 'dados' | 'cond' | 'logo', msg: string) {
+    setSalvando(tipo);
+    const { error } = await supabase.from('empresas').update(campos).eq('id', empresa!.id);
+    setSalvando('');
+    if (error) { avisar(mensagemErro(error), true); return false; }
+    await recarregar();
+    avisar(msg);
+    return true;
+  }
+
+  async function salvarDados() {
     const er: Record<string, string> = {};
     if (nome.trim().length < 2) er.nome = 'Digite o nome da marmoraria.';
     if (!telefoneValido(tel)) er.tel = 'Telefone com DDD.';
@@ -35,15 +53,33 @@ export function Ajustes() {
     if (!(v >= 1 && v <= 90)) er.validade = 'De 1 a 90 dias.';
     setErros(er);
     if (Object.keys(er).length) return;
-    setSalvando(true);
-    const { error } = await supabase.from('empresas').update({
-      nome: nome.trim().slice(0, 120), telefone: soDigitos(tel) || null, cidade: cidade.trim().slice(0, 80) || null,
-      documento: d || null, validade_dias: v,
-    }).eq('id', empresa!.id);
-    setSalvando(false);
-    if (error) { avisar(mensagemErro(error), true); return; }
-    await recarregar();
-    avisar('Dados salvos. Eles aparecem no PDF.');
+    await atualizar({ nome: nome.trim().slice(0, 120), telefone: soDigitos(tel) || null, cidade: cidade.trim().slice(0, 80) || null, documento: d || null, validade_dias: v }, 'dados', 'Dados salvos. Eles aparecem no PDF.');
+  }
+
+  async function enviarLogo(arquivo: File | undefined) {
+    if (!arquivo || !empresa) return;
+    if (arquivo.size > 8 * 1024 * 1024) { avisar('Imagem grande demais (máx. 8 MB).', true); return; }
+    setSalvando('logo');
+    try {
+      const blob = await prepararLogo(arquivo);
+      const caminho = `${empresa.id}/logo-${Date.now()}.png`;
+      const { error } = await supabase.storage.from('logos').upload(caminho, blob, { contentType: 'image/png', upsert: false });
+      if (error) throw error;
+      const antigo = empresa.logo_path;
+      const ok = await atualizar({ logo_path: caminho }, 'logo', 'Logo salva. Ela vai no PDF e no link do cliente.');
+      if (ok && antigo) await supabase.storage.from('logos').remove([antigo]);
+    } catch (e) {
+      avisar((e as Error).message === 'FORMATO' ? 'Use uma imagem JPG ou PNG.' : mensagemErro(e), true);
+    } finally {
+      setSalvando('');
+      if (inputLogo.current) inputLogo.current.value = '';
+    }
+  }
+
+  async function removerLogo() {
+    if (!empresa?.logo_path) return;
+    const antigo = empresa.logo_path;
+    if (await atualizar({ logo_path: null }, 'logo', 'Logo removida.')) await supabase.storage.from('logos').remove([antigo]);
   }
 
   async function salvarSenha() {
@@ -52,16 +88,12 @@ export function Ajustes() {
     if (senha !== senha2) er.senha2 = 'As senhas não são iguais.';
     setErroSenha(er);
     if (Object.keys(er).length) return;
-    setSalvando(true);
+    setSalvando('senha');
     const { error } = await supabase.auth.updateUser({ password: senha });
-    setSalvando(false);
+    setSalvando('');
     if (error) { avisar(mensagemErro(error), true); return; }
     setTrocarSenha(false); setSenha(''); setSenha2('');
     avisar('Senha alterada.');
-  }
-
-  async function sair(todos: boolean) {
-    await supabase.auth.signOut({ scope: todos ? 'global' : 'local' });
   }
 
   const dias = diasDeTeste(empresa);
@@ -75,16 +107,30 @@ export function Ajustes() {
           <h2 className="rotulo" id="t-plano">Plano</h2>
           <span className="selo s-rascunho">{PLANOS[empresa?.plano ?? 'teste']}</span>
         </div>
-        {dias !== null && (
-          <p style={{ color: 'var(--ink-2)', fontSize: '0.9375rem', marginTop: 6 }}>
-            {dias > 0 ? `Teste grátis até ${data(empresa!.teste_ate)} (${dias} ${dias === 1 ? 'dia' : 'dias'}).` : 'O teste grátis terminou.'}
-          </p>
-        )}
+        {dias !== null && <p className="sub" style={{ marginTop: 6 }}>{dias > 0 ? `Teste grátis até ${data(empresa!.teste_ate)} (${dias} ${dias === 1 ? 'dia' : 'dias'}).` : 'O teste grátis terminou.'}</p>}
+      </section>
+
+      <section className="secao entrar-2" aria-labelledby="t-marca">
+        <h2 className="rotulo" id="t-marca">Sua marca</h2>
+        <div className="cartao pilha">
+          <div className="logo-linha">
+            <div className="logo-prev">{logo ? <img src={logo} alt="Logo da marmoraria" /> : <IcImagem width={28} height={28} />}</div>
+            <div className="pilha-p" style={{ flex: 1 }}>
+              <p style={{ fontWeight: 600 }}>Logo da marmoraria</p>
+              <p className="sub">Aparece no PDF e na página que o cliente abre. JPG ou PNG.</p>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <Botao className="btn btn-secundario btn-pequeno" carregando={salvando === 'logo'} onClick={() => inputLogo.current?.click()}>{logo ? 'Trocar logo' : 'Enviar logo'}</Botao>
+                {logo && <button className="btn btn-fantasma btn-pequeno" onClick={removerLogo} disabled={salvando === 'logo'}><IcLixo />Remover</button>}
+              </div>
+            </div>
+          </div>
+          <input ref={inputLogo} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => enviarLogo(e.target.files?.[0])} />
+        </div>
       </section>
 
       <section className="secao entrar-2" aria-labelledby="t-emp">
-        <h2 className="rotulo" id="t-emp">Dados da marmoraria (vão no PDF)</h2>
-        <form className="cartao pilha" onSubmit={(e) => { e.preventDefault(); salvar(); }} noValidate>
+        <h2 className="rotulo" id="t-emp">Dados da marmoraria</h2>
+        <form className="cartao pilha" onSubmit={(e) => { e.preventDefault(); salvarDados(); }} noValidate>
           <Campo rotulo="Nome" value={nome} onChange={(e) => setNome(e.target.value)} erro={erros.nome} maxLength={120} autoComplete="organization" />
           <Campo rotulo="WhatsApp / telefone" type="tel" inputMode="tel" value={tel} onChange={(e) => setTel(e.target.value)} erro={erros.tel} maxLength={20} placeholder="(11) 99999-9999" />
           <div className="grade-2">
@@ -92,17 +138,43 @@ export function Ajustes() {
             <Campo rotulo="Validade padrão (dias)" inputMode="numeric" value={validade} onChange={(e) => setValidade(e.target.value.replace(/\D/g, ''))} erro={erros.validade} maxLength={2} />
           </div>
           <Campo rotulo="CNPJ ou CPF (opcional)" inputMode="numeric" value={doc} onChange={(e) => setDoc(e.target.value)} erro={erros.doc} maxLength={18} />
-          <Botao type="submit" carregando={salvando} className="btn btn-primario btn-bloco">Salvar dados</Botao>
+          <Botao type="submit" carregando={salvando === 'dados'} className="btn btn-primario btn-bloco">Salvar dados</Botao>
         </form>
       </section>
 
-      <section className="secao entrar-3" aria-labelledby="t-conta">
+      <section className="secao entrar-3" aria-labelledby="t-cond">
+        <h2 className="rotulo" id="t-cond">Condições padrão do orçamento</h2>
+        <form className="cartao pilha" onSubmit={(e) => { e.preventDefault(); atualizar({ cond_pagamento: cond.trim().slice(0, 300) || null, prazo_entrega: prazo.trim().slice(0, 120) || null, garantia: garantia.trim().slice(0, 120) || null }, 'cond', 'Condições salvas. Elas já vêm preenchidas nos próximos orçamentos.'); }} noValidate>
+          <div className="campo">
+            <label htmlFor="cond-pad">Forma de pagamento</label>
+            <textarea id="cond-pad" className="entrada" style={{ minHeight: 72 }} value={cond} onChange={(e) => setCond(e.target.value)} maxLength={300} placeholder="Ex.: 50% de entrada e 50% na instalação" />
+          </div>
+          <div className="grade-2">
+            <Campo rotulo="Prazo de entrega" value={prazo} onChange={(e) => setPrazo(e.target.value)} maxLength={120} placeholder="Ex.: 15 dias úteis" />
+            <Campo rotulo="Garantia" value={garantia} onChange={(e) => setGarantia(e.target.value)} maxLength={120} placeholder="Ex.: 1 ano" />
+          </div>
+          <Botao type="submit" carregando={salvando === 'cond'} className="btn btn-primario btn-bloco">Salvar condições</Botao>
+        </form>
+      </section>
+
+      <section className="secao entrar-3" aria-labelledby="t-tema">
+        <h2 className="rotulo" id="t-tema">Aparência</h2>
+        <div className="abas" role="radiogroup" aria-labelledby="t-tema" style={{ gridTemplateColumns: '1fr 1fr 1fr' }}>
+          {(['claro', 'escuro', 'sistema'] as Tema[]).map((t) => (
+            <button key={t} role="radio" aria-checked={tema === t} aria-selected={tema === t} onClick={() => setTema(t)}>
+              {t === 'claro' ? 'Claro' : t === 'escuro' ? 'Escuro' : 'Automático'}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="secao entrar-4" aria-labelledby="t-conta">
         <h2 className="rotulo" id="t-conta">Conta e segurança</h2>
         <div className="cartao pilha">
-          <p style={{ color: 'var(--ink-2)', fontSize: '0.9375rem' }}>Entrou como <strong style={{ color: 'var(--ink)' }}>{email}</strong></p>
+          <p className="sub" style={{ fontSize: '0.9375rem' }}>Entrou como <strong style={{ color: 'var(--ink)' }}>{email}</strong></p>
           <button className="btn btn-secundario btn-bloco" onClick={() => setTrocarSenha(true)}><IcCadeado />Trocar senha</button>
-          <button className="btn btn-secundario btn-bloco" onClick={() => sair(false)}><IcSair />Sair deste aparelho</button>
-          <button className="btn btn-fantasma btn-bloco" onClick={() => sair(true)}>Sair de todos os aparelhos</button>
+          <button className="btn btn-secundario btn-bloco" onClick={() => supabase.auth.signOut({ scope: 'local' })}><IcSair />Sair deste aparelho</button>
+          <button className="btn btn-fantasma btn-bloco" onClick={() => supabase.auth.signOut({ scope: 'global' })}>Sair de todos os aparelhos</button>
         </div>
       </section>
 
@@ -111,7 +183,7 @@ export function Ajustes() {
           <form className="pilha" onSubmit={(e) => { e.preventDefault(); salvarSenha(); }} noValidate>
             <CampoSenha rotulo="Nova senha" valor={senha} mudar={setSenha} erro={erroSenha.senha} mostrarForca autoComplete="new-password" />
             <CampoSenha rotulo="Repita a senha" valor={senha2} mudar={setSenha2} erro={erroSenha.senha2} autoComplete="new-password" />
-            <Botao type="submit" carregando={salvando} className="btn btn-primario btn-bloco">Salvar nova senha</Botao>
+            <Botao type="submit" carregando={salvando === 'senha'} className="btn btn-primario btn-bloco">Salvar nova senha</Botao>
           </form>
         </Folha>
       )}
