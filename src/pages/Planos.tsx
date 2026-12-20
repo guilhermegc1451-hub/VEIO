@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase';
 import { data } from '../lib/formato';
 import { LIMITE_GRATIS, PRECO, STRIPE, linkPagamento, mesAtual, situacao, type TipoPago } from '../lib/planos';
 import { Veios } from '../components/Veios';
+import { LinksLegais } from './Legal';
 import { IcCadeado, IcCheckCirc, IcOk } from '../components/Icones';
 
 interface Plano {
@@ -90,6 +91,8 @@ export function Planos() {
       {(STRIPE.mensal || STRIPE.vitalicio) && (
         <p className="ca-seguro" style={{ marginTop: 18 }}><IcCadeado width={14} height={14} />Pagamento seguro pela Stripe. O plano é liberado assim que a Stripe confirma.</p>
       )}
+      <p className="sub" style={{ marginTop: 10, textAlign: 'center', fontSize: '0.8125rem' }}>Ao assinar, você concorda com os Termos de uso e tem 7 dias para desistir com reembolso total.</p>
+      <LinksLegais />
     </>
   );
 }

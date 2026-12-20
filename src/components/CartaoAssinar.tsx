@@ -93,7 +93,7 @@ export function CartaoAssinar({ motivo, fechar }: { motivo: 'lembrete' | 'limite
           <a data-principal className="btn btn-primario btn-bloco ca-cta" href={linkPagamento(tipo, empresa, email)} rel="noopener">
             Assinar por {preco}
           </a>
-          {STRIPE[tipo] && <p className="ca-seguro"><IcCadeado width={14} height={14} />Pagamento seguro pela Stripe. Seus dados de cartão não passam pelo VEIO.</p>}
+          {STRIPE[tipo] && <p className="ca-seguro"><IcCadeado width={14} height={14} />Pagamento seguro pela Stripe. 7 dias para desistir com reembolso total.</p>}
           <div className="ca-acoes">
             <button className="btn btn-fantasma" onClick={fechar}>Agora não</button>
             <button className="btn btn-fantasma" onClick={() => { fechar(); irPara('/planos'); }}>Comparar planos</button>

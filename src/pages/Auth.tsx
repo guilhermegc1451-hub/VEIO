@@ -1,3 +1,4 @@
+import { LinksLegais } from './Legal';
 import { useEffect, useState, type FormEvent } from 'react';
 import { supabase, mensagemErro } from '../lib/supabase';
 import { avaliarSenha, emailValido } from '../lib/formato';
@@ -156,8 +157,8 @@ export function Auth({ recuperacao, aoTrocarSenha }: { recuperacao?: boolean; ao
 
               {modo === 'entrar' && <button className="link" style={{ justifySelf: 'center' }} onClick={() => trocar('esqueci')}>Esqueci minha senha</button>}
               {modo === 'esqueci' && <button className="link" style={{ justifySelf: 'center' }} onClick={() => trocar('entrar')}>Voltar para entrar</button>}
-              {modo === 'criar' && <p className="rodape-auth">Ao criar a conta, você concorda em usar o VEIO apenas para a sua empresa e com a <a href="/privacidade">política de privacidade</a>.</p>}
-              {modo !== 'criar' && <p className="rodape-auth"><a href="/privacidade">Privacidade e cookies</a></p>}
+              {modo === 'criar' && <p className="rodape-auth">Ao criar a conta, você concorda com os <a href="/termos">Termos de uso</a> e a <a href="/privacidade">Política de privacidade</a>.</p>}
+              <LinksLegais className="links-legais rodape-auth" />
             </>
           )}
         </div>

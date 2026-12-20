@@ -1,23 +1,15 @@
-import { IcVoltar } from '../components/Icones';
-import { irPara } from '../lib/rota';
+import { PaginaLegal } from './Legal';
 
 const WHATS = 'https://wa.me/5512997079233';
 
 export function Privacidade() {
-  const voltar = () => (history.length > 1 ? history.back() : irPara('/', true));
   return (
-    <main className="privacidade">
-      <header className="topo">
-        <div className="topo-titulo">
-          <button className="btn-icone" onClick={voltar} aria-label="Voltar"><IcVoltar /></button>
-          <h1>Privacidade e cookies</h1>
-        </div>
-      </header>
-      <p className="sub">Atualizado em 19/12/2026</p>
-
+    <PaginaLegal titulo="Privacidade e cookies">
       <section>
         <h2>O que é o VEIO</h2>
         <p>O VEIO é um sistema de orçamentos para marmorarias. Esta página explica quais dados usamos, por quê e como você controla isso, conforme a Lei Geral de Proteção de Dados (LGPD).</p>
+        <p><strong>Responsável pelos dados da conta (controlador):</strong> VEIO. <strong>Encarregado de dados:</strong> atendimento VEIO, pelo <a href={WHATS} target="_blank" rel="noopener noreferrer">WhatsApp</a>.</p>
+        <p>Nos dados dos clientes cadastrados pela marmoraria, a marmoraria é a controladora e o VEIO atua como operador, tratando esses dados só para prestar o serviço.</p>
       </section>
 
       <section>
@@ -37,6 +29,7 @@ export function Privacidade() {
           <li>Liberar e cobrar o plano escolhido.</li>
           <li>Segurança: impedir acesso de outras contas aos seus dados.</li>
         </ul>
+        <p>Base legal (LGPD, art. 7º): execução do contrato com você (conta, orçamentos e cobrança), cumprimento de obrigação legal (registros de acesso e dados fiscais) e legítimo interesse para segurança e prevenção de fraude.</p>
         <p>Não vendemos dados e não usamos para propaganda.</p>
       </section>
 
@@ -58,13 +51,14 @@ export function Privacidade() {
           <li><strong>Vercel:</strong> hospedagem do site.</li>
           <li><strong>Stripe:</strong> pagamentos das assinaturas.</li>
         </ul>
+        <p>Esses fornecedores podem guardar dados em servidores fora do Brasil (transferência internacional, art. 33 da LGPD). Todos têm políticas próprias de proteção de dados e a comunicação com eles é criptografada.</p>
       </section>
 
       <section>
         <h2>Seus direitos</h2>
-        <p>Você pode pedir para ver, corrigir, exportar ou apagar seus dados, e cancelar a conta quando quiser. Peça pelo <a href={WHATS} target="_blank" rel="noopener noreferrer">WhatsApp do VEIO</a>.</p>
-        <p>Guardamos os dados enquanto a conta estiver ativa ou pelo tempo exigido por lei.</p>
+        <p>Você pode confirmar quais dados temos, acessar, corrigir, levar para outro serviço, apagar e revogar consentimentos. A exclusão completa é feita por você mesmo em Ajustes → “Excluir minha conta”. Para os outros pedidos, chame no <a href={WHATS} target="_blank" rel="noopener noreferrer">WhatsApp do VEIO</a>. Você também pode reclamar à ANPD (Autoridade Nacional de Proteção de Dados).</p>
+        <p>Guardamos os dados enquanto a conta estiver ativa. Após a exclusão, só mantemos o que a lei obriga (como registros de pagamento e de acesso), pelo prazo legal.</p>
       </section>
-    </main>
+    </PaginaLegal>
   );
 }

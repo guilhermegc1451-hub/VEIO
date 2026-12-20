@@ -9,6 +9,7 @@ const EVENTOS = new Set([
   'checkout.session.async_payment_succeeded',
   'invoice.paid',
   'customer.subscription.deleted',
+  'charge.refunded',
 ]);
 
 function chaveServico(): string {

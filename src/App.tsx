@@ -18,6 +18,7 @@ import { Ajustes } from './pages/Ajustes';
 import { Publico } from './pages/Publico';
 import { Planos } from './pages/Planos';
 import { Privacidade } from './pages/Privacidade';
+import { Reembolso, Termos } from './pages/Legal';
 import { AvisoCookies, cookiesRespondido } from './components/AvisoCookies';
 import { CartaoAssinar } from './components/CartaoAssinar';
 
@@ -58,7 +59,9 @@ export function App() {
   }
 
   // Páginas abertas: link do cliente e política de privacidade (sem login).
-  if (caminho === '/privacidade') return <><Privacidade /></>;
+  if (caminho === '/privacidade') return <Privacidade />;
+  if (caminho === '/termos') return <Termos />;
+  if (caminho === '/reembolso') return <Reembolso />;
   if (token) return <><Publico token={token} /><AvisoCookies /></>;
 
   return (

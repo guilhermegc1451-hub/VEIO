@@ -7,7 +7,8 @@ import { irPara } from '../lib/rota';
 import { useTema, type Tema } from '../lib/tema';
 import { prepararLogo } from '../lib/imagem';
 import { Botao, Campo, CampoSenha, Folha, useAviso } from '../components/UI';
-import { IcCadeado, IcImagem, IcLixo, IcSair } from '../components/Icones';
+import { IcAlerta, IcCadeado, IcImagem, IcLixo, IcSair } from '../components/Icones';
+import { LinksLegais } from './Legal';
 
 const PLANOS: Record<string, string> = { teste: 'Teste grátis', gratis: 'Grátis', mensal: 'Mensal', vitalicio: 'Vitalício', bloqueado: 'Bloqueado' };
 
@@ -30,6 +31,9 @@ export function Ajustes() {
   const [senha, setSenha] = useState('');
   const [senha2, setSenha2] = useState('');
   const [erroSenha, setErroSenha] = useState<Record<string, string>>({});
+  const [excluir, setExcluir] = useState(false);
+  const [confirmacao, setConfirmacao] = useState('');
+  const [excluindo, setExcluindo] = useState(false);
   const inputLogo = useRef<HTMLInputElement>(null);
   const logo = urlLogo(empresa?.logo_path);
 
@@ -99,6 +103,31 @@ export function Ajustes() {
   }
 
   const sit = situacao(empresa);
+  const assinaturaAtiva = sit.tipo === 'mensal';
+
+  async function excluirConta() {
+    if (!empresa || confirmacao.trim().toUpperCase() !== 'EXCLUIR') return;
+    setExcluindo(true);
+    try {
+      // 1) Arquivos: fotos de cada orçamento e a logo.
+      const { data: pastas } = await supabase.storage.from('fotos').list(empresa.id, { limit: 1000 });
+      for (const p of pastas ?? []) {
+        const { data: arqs } = await supabase.storage.from('fotos').list(`${empresa.id}/${p.name}`, { limit: 1000 });
+        if (arqs?.length) await supabase.storage.from('fotos').remove(arqs.map((a) => `${empresa.id}/${p.name}/${a.name}`));
+      }
+      const { data: logos } = await supabase.storage.from('logos').list(empresa.id, { limit: 100 });
+      if (logos?.length) await supabase.storage.from('logos').remove(logos.map((a) => `${empresa.id}/${a.name}`));
+      // 2) Banco e login.
+      const { error } = await supabase.rpc('excluir_minha_conta', { p_confirmacao: 'EXCLUIR' });
+      if (error) { avisar(mensagemErro(error), true); setExcluindo(false); return; }
+      try { localStorage.removeItem('veio:cartao-plano'); } catch { /* ignora */ }
+      await supabase.auth.signOut({ scope: 'local' });
+      location.replace('/');
+    } catch (e) {
+      avisar(mensagemErro(e), true);
+      setExcluindo(false);
+    }
+  }
 
   return (
     <>
@@ -186,9 +215,28 @@ export function Ajustes() {
           <button className="btn btn-secundario btn-bloco" onClick={() => setTrocarSenha(true)}><IcCadeado />Trocar senha</button>
           <button className="btn btn-secundario btn-bloco" onClick={() => supabase.auth.signOut({ scope: 'local' })}><IcSair />Sair deste aparelho</button>
           <button className="btn btn-fantasma btn-bloco" onClick={() => supabase.auth.signOut({ scope: 'global' })}>Sair de todos os aparelhos</button>
-          <button className="link" style={{ justifySelf: 'center' }} onClick={() => irPara('/privacidade')}>Privacidade e cookies</button>
+          <button className="btn btn-perigo btn-bloco" onClick={() => { setConfirmacao(''); setExcluir(true); }}><IcLixo />Excluir minha conta</button>
         </div>
       </section>
+      <LinksLegais />
+
+      {excluir && (
+        <Folha titulo="Excluir minha conta" fechar={() => !excluindo && setExcluir(false)}>
+          {assinaturaAtiva ? (
+            <div className="pilha">
+              <p className="sub" style={{ fontSize: '0.9375rem' }}>Você tem uma assinatura Mensal ativa. Cancele a assinatura primeiro para não ser cobrado de novo, depois volte aqui para excluir a conta.</p>
+              {STRIPE.portal && <a className="btn btn-primario btn-bloco" href={STRIPE.portal} target="_blank" rel="noopener noreferrer">Cancelar assinatura</a>}
+            </div>
+          ) : (
+            <form className="pilha" onSubmit={(e) => { e.preventDefault(); excluirConta(); }} noValidate>
+              <div className="alerta alerta-erro" role="alert"><IcAlerta /><span>Isso apaga para sempre a marmoraria, orçamentos, clientes, pagamentos, fotos, logo e o seu login. Não dá para desfazer.</span></div>
+              {sit.tipo === 'vitalicio' && <p className="sub">O plano Vitalício também será perdido.</p>}
+              <Campo rotulo="Digite EXCLUIR para confirmar" value={confirmacao} onChange={(e) => setConfirmacao(e.target.value)} autoComplete="off" autoCapitalize="characters" />
+              <Botao type="submit" carregando={excluindo} disabled={confirmacao.trim().toUpperCase() !== 'EXCLUIR'} className="btn btn-perigo btn-bloco">Excluir tudo definitivamente</Botao>
+            </form>
+          )}
+        </Folha>
+      )}
 
       {trocarSenha && (
         <Folha titulo="Trocar senha" fechar={() => setTrocarSenha(false)}>

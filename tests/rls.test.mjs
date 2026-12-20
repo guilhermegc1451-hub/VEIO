@@ -16,7 +16,7 @@ await db.exec(`
   grant usage on schema public, auth to anon, authenticated;
   grant execute on function auth.uid() to anon, authenticated;
 `);
-for (const f of ['001_veio_schema.sql', '002_funcoes_privadas.sql', '003_ferramentas.sql', '005_planos.sql'])
+for (const f of ['001_veio_schema.sql', '002_funcoes_privadas.sql', '003_ferramentas.sql', '005_planos.sql', '006_excluir_conta.sql', '007_reembolso.sql'])
   await db.exec(readFileSync(new URL('../supabase/migrations/' + f, import.meta.url), 'utf8'));
 
 const A = '11111111-1111-1111-1111-111111111111';
@@ -146,7 +146,22 @@ ok(await stripe('evt_4', 'customer.subscription.deleted', { id: 'sub_b' }) === '
 eB = (await db.query('select plano from empresas where id = $1', [idB])).rows[0];
 ok(eB.plano === 'gratis', 'Ao cancelar, volta para o grátis (dados continuam salvos)');
 ok(await stripe('evt_5', 'checkout.session.completed', { mode: 'payment', payment_status: 'paid', client_reference_id: idB, customer: 'cus_b' }) === 'vitalicio', 'Pagamento único ativa o Vitalício');
-ok(await stripe('evt_6', 'customer.subscription.deleted', { id: 'sub_b' }) === 'sem_empresa' && (await db.query('select plano from empresas where id = $1', [idB])).rows[0].plano === 'vitalicio', 'Vitalício nunca é rebaixado');
+ok(await stripe('evt_6', 'customer.subscription.deleted', { id: 'sub_b' }) === 'sem_empresa' && (await db.query('select plano from empresas where id = $1', [idB])).rows[0].plano === 'vitalicio', 'Cancelar assinatura não rebaixa o Vitalício');
+ok(await stripe('evt_7', 'charge.refunded', { refunded: false, customer: 'cus_b', invoice: null }) === 'ignorado', 'Reembolso parcial não mexe no plano');
+ok(await stripe('evt_8', 'charge.refunded', { refunded: true, customer: 'cus_b', invoice: null }) === 'reembolsado' && (await db.query('select plano from empresas where id = $1', [idB])).rows[0].plano === 'gratis', 'Reembolso total do Vitalício volta para o Grátis');
+
+
+// ===== 006: excluir conta =====
+ok(await como(null, () => falha(() => db.query("select excluir_minha_conta('EXCLUIR')"))), 'Visitante não exclui conta de ninguém');
+ok(await como(A, () => falha(() => db.query("select excluir_minha_conta('sim')"))), 'Exclusão exige digitar EXCLUIR');
+await db.query(`update empresas set plano = 'mensal', plano_ate = now() + interval '10 days', stripe_subscription_id = 'sub_a' where id = $1`, [idA]);
+ok((await erroDe(() => como(A, () => db.query("select excluir_minha_conta('EXCLUIR')")))).includes('ASSINATURA_ATIVA'), 'Com assinatura mensal ativa, pede para cancelar antes');
+await db.query(`update empresas set plano = 'gratis', plano_ate = null, stripe_subscription_id = null where id = $1`, [idA]);
+const antesB = (await db.query('select count(*)::int n from orcamentos where empresa_id = $1', [idB])).rows[0].n;
+ok(!(await erroDe(() => como(A, () => db.query("select excluir_minha_conta('EXCLUIR')")))), 'A consegue excluir a própria conta');
+const resto = (await db.query(`select (select count(*) from empresas where id = $1) + (select count(*) from orcamentos where empresa_id = $1) + (select count(*) from orcamento_itens where empresa_id = $1) + (select count(*) from pagamentos where empresa_id = $1) + (select count(*) from clientes where empresa_id = $1) + (select count(*) from pedras where empresa_id = $1) + (select count(*) from auth.users where id = $2) as n`, [idA, A])).rows[0].n;
+ok(Number(resto) === 0, 'Exclusão apaga empresa, orçamentos, itens, pagamentos, clientes, pedras e login');
+ok((await db.query('select count(*)::int n from orcamentos where empresa_id = $1', [idB])).rows[0].n === antesB, 'Excluir a conta da A não mexe em nada da B');
 
 console.log(falhas ? `\n${falhas} FALHA(S)` : '\nTodos os testes de segurança passaram');
 process.exit(falhas ? 1 : 0);

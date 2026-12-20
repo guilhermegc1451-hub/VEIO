@@ -56,6 +56,8 @@ export function mensagemErro(e: unknown): string {
     [/User already registered/i, 'Este e-mail já tem conta. Tente entrar.'],
     [/rate limit|too many/i, 'Muitas tentativas. Aguarde alguns minutos e tente de novo.'],
     [/Password should be|weak|pwned/i, 'Senha fraca ou já vazada na internet. Use outra com 8+ caracteres, letras e números.'],
+    [/ASSINATURA_ATIVA/, 'Cancele a assinatura Mensal antes de excluir a conta.'],
+    [/CONFIRMACAO_INVALIDA/, 'Digite EXCLUIR para confirmar.'],
     [/LIMITE_GRATIS/, 'Você usou os 5 orçamentos grátis deste mês. Assine para continuar criando.'],
     [/PLANO_EXPIRADO/, 'Esta conta está bloqueada. Fale com o suporte do VEIO.'],
     [/VENCIDO/, 'Este orçamento passou da validade. Fale com a marmoraria para atualizar.'],
