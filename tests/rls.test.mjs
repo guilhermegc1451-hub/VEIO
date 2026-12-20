@@ -16,7 +16,7 @@ await db.exec(`
   grant usage on schema public, auth to anon, authenticated;
   grant execute on function auth.uid() to anon, authenticated;
 `);
-for (const f of ['001_veio_schema.sql', '002_funcoes_privadas.sql', '003_ferramentas.sql', '005_planos.sql', '006_excluir_conta.sql', '007_reembolso.sql', '008_ramos.sql', '009_sugestoes.sql', '010_acompanhamento.sql', '011_negociar.sql', '012_webhook_produtos.sql', '013_assinatura_pix.sql'])
+for (const f of ['001_veio_schema.sql', '002_funcoes_privadas.sql', '003_ferramentas.sql', '005_planos.sql', '006_excluir_conta.sql', '007_reembolso.sql', '008_ramos.sql', '009_sugestoes.sql', '010_acompanhamento.sql', '011_negociar.sql', '012_webhook_produtos.sql', '013_assinatura_pix.sql', '014_stripe_teste.sql'])
   await db.exec(readFileSync(new URL('../supabase/migrations/' + f, import.meta.url), 'utf8'));
 
 const A = '11111111-1111-1111-1111-111111111111';
@@ -131,7 +131,7 @@ ok((await erroDe(() => como(B, () => db.query('select salvar_orcamento($1::jsonb
 ok(await como(B, () => falha(() => db.query("select stripe_processar('evt_x', 'checkout.session.completed', $1::jsonb)", [JSON.stringify({ mode: 'payment', payment_status: 'paid', client_reference_id: idB })]))), 'Usuário não consegue se dar plano pago chamando a função da Stripe');
 ok(await como(null, () => falha(() => db.query("select stripe_processar('evt_x', 'checkout.session.completed', '{}'::jsonb)"))), 'Visitante não chama a função da Stripe');
 
-const stripe = async (id, tipo, obj) => { await db.exec('reset role; set role service_role;'); try { return (await db.query('select stripe_processar($1, $2, $3::jsonb) r', [id, tipo, JSON.stringify(obj)])).rows[0].r; } finally { await db.exec('reset role;'); } };
+const stripe = async (id, tipo, obj, teste = false) => { await db.exec('reset role; set role service_role;'); try { return (await db.query('select stripe_processar($1, $2, $3::jsonb, $4) r', [id, tipo, JSON.stringify(obj), teste])).rows[0].r; } finally { await db.exec('reset role;'); } };
 await db.exec('grant usage on schema public to service_role;');
 ok(await stripe('evt_0', 'checkout.session.completed', { mode: 'subscription', payment_status: 'unpaid', client_reference_id: idB }) === 'aguardando_pagamento', 'Pagamento não confirmado não libera plano');
 ok(await stripe('evt_1', 'checkout.session.completed', { mode: 'payment', payment_status: 'paid', client_reference_id: '00000000-0000-4000-8000-000000000000' }) === 'sem_empresa', 'Pagamento sem empresa válida não libera ninguém');
@@ -204,6 +204,18 @@ const lista = (await como(ADM, () => db.query('select admin_sugestoes() j'))).ro
 ok(lista.length === 11 && lista.some((x) => x.empresa === 'Vidraçaria C'), 'Admin vê todas as sugestões com o nome da empresa');
 ok((await como(ADM, () => db.query(`update sugestoes set status = 'feita' where tipo = 'problema' returning id`))).rows.length === 1, 'Admin marca como feita');
 ok(await como(null, () => falha(() => db.query('select * from sugestoes'))), 'Visitante não vê sugestões');
+
+// ===== 014: pagamento de teste (cartão falso) só vale para o admin =====
+const idAdm = (await db.query('select empresa_id from membros where user_id = $1', [ADM])).rows[0].empresa_id;
+const pagTeste = (emp, extra = {}) => ({ mode: 'subscription', payment_status: 'paid', client_reference_id: emp, customer: 'cus_t', subscription: 'sub_t', payment_link: 'plink_TESTE', currency: 'brl', amount_total: 4900, ...extra });
+ok(await stripe('evt_t1', 'checkout.session.completed', pagTeste(idB), true) === 'teste_recusado', 'Pagamento de teste numa empresa comum é recusado');
+ok(await stripe('evt_t2', 'checkout.session.completed', pagTeste(idAdm, { amount_total: 100 }), true) === 'valor_incorreto', 'Pagamento de teste com valor errado é recusado');
+ok(await stripe('evt_t3', 'checkout.session.completed', pagTeste(idAdm), true) === 'mensal', 'Pagamento de teste ativa o Mensal na empresa do admin');
+ok(await stripe('evt_t4', 'checkout.session.completed', pagTeste(idAdm), false) === 'produto_desconhecido', 'Link de teste não vale como pagamento real');
+await db.query("update empresas set plano = 'mensal', stripe_subscription_id = 'sub_b2' where id = $1", [idB]);
+ok(await stripe('evt_t6', 'customer.subscription.deleted', { id: 'sub_b2' }, true) === 'sem_empresa', 'Cancelamento de teste não mexe em empresa comum');
+ok(await stripe('evt_t5', 'customer.subscription.deleted', { id: 'sub_t' }, true) === 'cancelado', 'Cancelamento de teste é aplicado no admin');
+ok((await db.query('select plano from empresas where id = $1', [idB])).rows[0].plano === 'mensal' && (await db.query('select plano from empresas where id = $1', [idAdm])).rows[0].plano === 'gratis', 'Cancelamento de teste só mexe na empresa do admin');
 
 // ===== 010: acompanhamento =====
 await como(B, () => db.query("select marcar_acompanhamento($1, 'retomar')", [orcU]));

@@ -1,6 +1,7 @@
 // VEIO · webhook da Stripe
 // Recebe os avisos de pagamento, confere a assinatura e atualiza o plano da marmoraria.
-// Segredos (Supabase → Edge Functions → Secrets): STRIPE_WEBHOOK_SECRET.
+// Segredos (Supabase → Edge Functions → Secrets): STRIPE_WEBHOOK_SECRET (real) e,
+// opcional, STRIPE_WEBHOOK_SECRET_TEST (modo de teste: só vale para a empresa do admin).
 // SUPABASE_URL e a chave de serviço já vêm no ambiente da função; nunca vão para o navegador.
 import { assinaturaValida } from './assinatura.ts';
 
@@ -28,15 +29,20 @@ Deno.serve(async (req) => {
   if (req.method !== 'POST') return resposta(405, { erro: 'método não permitido' });
 
   const segredo = Deno.env.get('STRIPE_WEBHOOK_SECRET') ?? '';
+  const segredoTeste = Deno.env.get('STRIPE_WEBHOOK_SECRET_TEST') ?? '';
   const corpo = await req.text();
   if (corpo.length > 512 * 1024) return resposta(413, { erro: 'grande demais' });
-  if (!segredo || !(await assinaturaValida(corpo, req.headers.get('stripe-signature') ?? '', segredo))) {
-    return resposta(400, { erro: 'assinatura inválida' });
-  }
+  const cabecalho = req.headers.get('stripe-signature') ?? '';
+  let teste = false;
+  if (segredo && (await assinaturaValida(corpo, cabecalho, segredo))) teste = false;
+  else if (segredoTeste && (await assinaturaValida(corpo, cabecalho, segredoTeste))) teste = true;
+  else return resposta(400, { erro: 'assinatura inválida' });
 
-  let evento: { id?: string; type?: string; data?: { object?: unknown } };
+  let evento: { id?: string; type?: string; livemode?: boolean; data?: { object?: unknown } };
   try { evento = JSON.parse(corpo); } catch { return resposta(400, { erro: 'json inválido' }); }
   if (!evento.id || !evento.type) return resposta(400, { erro: 'evento inválido' });
+  // O modo do evento tem que bater com o segredo que assinou.
+  if (evento.livemode !== !teste) return resposta(400, { erro: 'modo do evento não confere' });
   if (!EVENTOS.has(evento.type)) return resposta(200, { ok: true, ignorado: evento.type });
 
   const url = Deno.env.get('SUPABASE_URL') ?? '';
@@ -47,7 +53,7 @@ Deno.serve(async (req) => {
   const r = await fetch(`${url}/rest/v1/rpc/stripe_processar`, {
     method: 'POST',
     headers: cab,
-    body: JSON.stringify({ p_id: evento.id, p_tipo: evento.type, p_obj: evento.data?.object ?? {} }),
+    body: JSON.stringify({ p_id: evento.id, p_tipo: evento.type, p_obj: evento.data?.object ?? {}, p_teste: teste }),
   });
   if (!r.ok) {
     console.error('stripe_processar falhou', r.status, await r.text());
