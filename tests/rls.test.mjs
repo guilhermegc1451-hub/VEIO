@@ -16,7 +16,8 @@ await db.exec(`
   grant usage on schema public, auth to anon, authenticated;
   grant execute on function auth.uid() to anon, authenticated;
 `);
-await db.exec(readFileSync(new URL('../supabase/migrations/001_veio_schema.sql', import.meta.url), 'utf8'));
+for (const f of ['001_veio_schema.sql', '002_funcoes_privadas.sql'])
+  await db.exec(readFileSync(new URL('../supabase/migrations/' + f, import.meta.url), 'utf8'));
 
 const A = '11111111-1111-1111-1111-111111111111';
 const B = '22222222-2222-2222-2222-222222222222';
