@@ -23,7 +23,7 @@ export type Status = 'rascunho' | 'enviado' | 'aprovado' | 'producao' | 'instala
 
 export interface Empresa {
   id: string; nome: string; telefone: string | null; cidade: string | null; documento: string | null;
-  validade_dias: number; plano: 'teste' | 'gratis' | 'mensal' | 'vitalicio' | 'basico' | 'pro' | 'bloqueado'; teste_ate: string; plano_ate: string | null; ramo: string;
+  validade_dias: number; plano: 'teste' | 'gratis' | 'mensal' | 'vitalicio' | 'basico' | 'pro' | 'bloqueado'; teste_ate: string; plano_ate: string | null; ramo: string; link_avaliacao: string | null;
   logo_path: string | null; cond_pagamento: string | null; prazo_entrega: string | null; garantia: string | null;
 }
 export interface Pedra { id: string; empresa_id: string; nome: string; tipo: string; unidade: 'm2' | 'ml' | 'un'; preco_m2: number; ativo: boolean }
@@ -34,6 +34,7 @@ export interface Orcamento {
   status: Status; observacoes: string | null; desconto: number; subtotal: number; total: number; validade_dias: number;
   criado_em: string; atualizado_em: string; cond_pagamento: string | null; prazo_entrega: string | null; garantia: string | null;
   token_publico: string; visto_em: string | null; aprovado_em: string | null; aprovado_por: string | null;
+  lembrete_em?: string | null; cobranca_em?: string | null; avaliacao_em?: string | null;
 }
 export interface Item {
   id: string; orcamento_id: string; ordem: number; tipo: 'peca' | 'servico'; descricao: string;
@@ -43,7 +44,7 @@ export interface Item {
 export interface Pagamento { id: string; orcamento_id: string; valor: number; forma: string; pago_em: string; observacao: string | null }
 
 export const CAMPOS_ORC =
-  'id, empresa_id, numero, cliente_id, cliente_nome, cliente_telefone, status, observacoes, desconto, subtotal, total, validade_dias, criado_em, atualizado_em, cond_pagamento, prazo_entrega, garantia, token_publico, visto_em, aprovado_em, aprovado_por';
+  'id, empresa_id, numero, cliente_id, cliente_nome, cliente_telefone, status, observacoes, desconto, subtotal, total, validade_dias, criado_em, atualizado_em, cond_pagamento, prazo_entrega, garantia, token_publico, visto_em, aprovado_em, aprovado_por, lembrete_em, cobranca_em, avaliacao_em';
 
 // Traduz erros para mensagens claras (sem expor detalhes internos).
 export function mensagemErro(e: unknown): string {

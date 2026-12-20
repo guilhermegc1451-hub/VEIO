@@ -26,6 +26,7 @@ export function Ajustes() {
   const [cond, setCond] = useState(empresa?.cond_pagamento ?? '');
   const [prazo, setPrazo] = useState(empresa?.prazo_entrega ?? '');
   const [garantia, setGarantia] = useState(empresa?.garantia ?? '');
+  const [linkAval, setLinkAval] = useState(empresa?.link_avaliacao ?? '');
   const [erros, setErros] = useState<Record<string, string>>({});
   const [salvando, setSalvando] = useState<'' | 'dados' | 'cond' | 'logo' | 'senha'>('');
   const [email, setEmail] = useState('');
@@ -59,9 +60,11 @@ export function Ajustes() {
     if (d && !(d.length === 11 || d.length === 14)) er.doc = 'CPF (11) ou CNPJ (14 números).';
     const v = Number(validade);
     if (!(v >= 1 && v <= 90)) er.validade = 'De 1 a 90 dias.';
+    const la = linkAval.trim();
+    if (la && !/^https:\/\/[^\s<>"]+$/.test(la)) er.linkAval = 'Cole o link completo, começando com https://';
     setErros(er);
     if (Object.keys(er).length) return;
-    await atualizar({ nome: nome.trim().slice(0, 120), telefone: soDigitos(tel) || null, cidade: cidade.trim().slice(0, 80) || null, documento: d || null, validade_dias: v, ramo }, 'dados', 'Dados salvos. Eles aparecem no PDF.');
+    await atualizar({ link_avaliacao: la || null, nome: nome.trim().slice(0, 120), telefone: soDigitos(tel) || null, cidade: cidade.trim().slice(0, 80) || null, documento: d || null, validade_dias: v, ramo }, 'dados', 'Dados salvos. Eles aparecem no PDF.');
   }
 
   async function enviarLogo(arquivo: File | undefined) {
@@ -185,6 +188,7 @@ export function Ajustes() {
             <Campo rotulo="Cidade" value={cidade} onChange={(e) => setCidade(e.target.value)} maxLength={80} autoComplete="address-level2" />
             <Campo rotulo="Validade padrão (dias)" inputMode="numeric" value={validade} onChange={(e) => setValidade(e.target.value.replace(/\D/g, ''))} erro={erros.validade} maxLength={2} />
           </div>
+          <Campo rotulo="Link de avaliação do Google (opcional)" type="url" inputMode="url" value={linkAval} onChange={(e) => setLinkAval(e.target.value)} erro={erros.linkAval} maxLength={300} placeholder="https://g.page/r/…/review" ajuda="Vai junto na mensagem de pós-venda. No Perfil da Empresa no Google: “Pedir avaliações” → copiar link." />
           <Campo rotulo="CNPJ ou CPF (opcional)" inputMode="numeric" value={doc} onChange={(e) => setDoc(e.target.value)} erro={erros.doc} maxLength={18} />
           <Botao type="submit" carregando={salvando === 'dados'} className="btn btn-primario btn-bloco">Salvar dados</Botao>
         </form>

@@ -5,6 +5,7 @@ import { irPara } from '../lib/rota';
 import { planoAtivo, useDados } from '../lib/dados';
 import { LIMITE_GRATIS, mesAtual, situacao } from '../lib/planos';
 import { g, vocab } from '../lib/ramos';
+import { listarAcompanhamento } from '../lib/acompanhamento';
 import { Vazio } from '../components/UI';
 import { Veios } from '../components/Veios';
 import { LinhaOrcamento } from '../components/LinhaOrcamento';
@@ -62,6 +63,7 @@ export function Inicio() {
       rascunhos: lista.filter((o) => o.status === 'rascunho').length,
       recentes: lista.slice(0, 5),
       atencao, pagoPor,
+      acomp: listarAcompanhamento(lista, pagoPor),
     };
   }, [orcs, pagos]);
 
@@ -112,6 +114,19 @@ export function Inicio() {
               <div className="ca-uso-barra" aria-hidden="true">{Array.from({ length: LIMITE_GRATIS }, (_, i) => <span key={i} className={i < usoMes ? 'on' : ''} />)}</div>
               <span className="uso-link">Ver planos</span>
             </button>
+          )}
+
+          {r.acomp.retomar.length + r.acomp.cobrar.length + r.acomp.avaliar.length > 0 && (
+            <section className="acomp-resumo entrar-3" aria-labelledby="t-acomp">
+              <div className="secao-cab"><h2 className="rotulo" id="t-acomp">Para fazer hoje</h2></div>
+              <div className="acomp-grade">
+                {([['retomar', 'para retomar', r.acomp.retomar.length], ['cobrar', 'para cobrar', r.acomp.cobrar.length], ['avaliar', 'pedir avaliação', r.acomp.avaliar.length]] as const).map(([id, rot, qtd]) => (
+                  <button key={id} className={`stat acomp-stat${qtd ? ' tem' : ''}`} onClick={() => irPara(`/acompanhamento?aba=${id}`)}>
+                    <span className="v">{qtd}</span><span className="r">{rot}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
           )}
 
           {r.atencao.length > 0 && (

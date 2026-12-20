@@ -6,7 +6,7 @@ import { DadosProvider, iniciais, planoAtivo, useDados } from './lib/dados';
 import { LIMITE_GRATIS, cartaoMostrado, cartaoNaVez, mesAtual, situacao } from './lib/planos';
 import { useTema } from './lib/tema';
 import { Splash } from './components/Splash';
-import { IcAjustes, IcClientes, IcInicio, IcLua, IcMais, IcOrcamentos, IcPedras, IcSol } from './components/Icones';
+import { IcAjustes, IcCheckCirc, IcClientes, IcInicio, IcLua, IcMais, IcOrcamentos, IcPedras, IcSol } from './components/Icones';
 import { Auth } from './pages/Auth';
 import { Inicio } from './pages/Inicio';
 import { Orcamentos } from './pages/Orcamentos';
@@ -23,6 +23,7 @@ import { AvisoCookies, cookiesRespondido } from './components/AvisoCookies';
 import { CartaoAssinar } from './components/CartaoAssinar';
 import { FolhaSugestao } from './components/Sugestao';
 import { Sugestoes } from './pages/Sugestoes';
+import { Acompanhamento } from './pages/Acompanhamento';
 
 export const WHATSAPP_VENDAS = '5512997079233';
 
@@ -82,6 +83,7 @@ export function App() {
 const MENU = [
   { href: '/inicio', rotulo: 'Início', Icone: IcInicio, telas: ['inicio'] },
   { href: '/orcamentos', rotulo: 'Orçamentos', Icone: IcOrcamentos, telas: ['orcamentos', 'novo', 'ver', 'editar'] },
+  { href: '/acompanhamento', rotulo: 'Acompanhamento', Icone: IcCheckCirc, telas: ['acompanhamento'], soLateral: true },
   { href: '/clientes', rotulo: 'Clientes', Icone: IcClientes, telas: ['clientes', 'cliente'] },
   { href: '/catalogo', rotulo: 'Catálogo', Icone: IcPedras, telas: ['catalogo'] },
   { href: '/ajustes', rotulo: 'Ajustes', Icone: IcAjustes, telas: ['ajustes'] },
@@ -165,6 +167,7 @@ function Painel() {
     case 'ajustes': pagina = <Ajustes />; break;
     case 'planos': pagina = <Planos />; break;
     case 'sugestoes': pagina = <Sugestoes />; break;
+    case 'acompanhamento': pagina = <Acompanhamento />; break;
     default: pagina = <Inicio />;
   }
   const comFab = (tela.nome === 'inicio' || tela.nome === 'orcamentos') && ativo;
@@ -209,7 +212,7 @@ function Painel() {
       {sugestao && empresa && <FolhaSugestao fechar={fecharSugestao} />}
 
       <nav className="nav-baixo" aria-label="Menu">
-        {MENU.map((m) => (
+        {MENU.filter((m) => !('soLateral' in m)).map((m) => (
           <Link key={m.href} href={m.href} aria-current={m.telas.includes(tela.nome) ? 'page' : undefined}><m.Icone />{m.rotulo}</Link>
         ))}
       </nav>

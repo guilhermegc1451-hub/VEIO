@@ -16,7 +16,7 @@ await db.exec(`
   grant usage on schema public, auth to anon, authenticated;
   grant execute on function auth.uid() to anon, authenticated;
 `);
-for (const f of ['001_veio_schema.sql', '002_funcoes_privadas.sql', '003_ferramentas.sql', '005_planos.sql', '006_excluir_conta.sql', '007_reembolso.sql', '008_ramos.sql', '009_sugestoes.sql'])
+for (const f of ['001_veio_schema.sql', '002_funcoes_privadas.sql', '003_ferramentas.sql', '005_planos.sql', '006_excluir_conta.sql', '007_reembolso.sql', '008_ramos.sql', '009_sugestoes.sql', '010_acompanhamento.sql'])
   await db.exec(readFileSync(new URL('../supabase/migrations/' + f, import.meta.url), 'utf8'));
 
 const A = '11111111-1111-1111-1111-111111111111';
@@ -198,6 +198,17 @@ const lista = (await como(ADM, () => db.query('select admin_sugestoes() j'))).ro
 ok(lista.length === 11 && lista.some((x) => x.empresa === 'Vidraçaria C'), 'Admin vê todas as sugestões com o nome da empresa');
 ok((await como(ADM, () => db.query(`update sugestoes set status = 'feita' where tipo = 'problema' returning id`))).rows.length === 1, 'Admin marca como feita');
 ok(await como(null, () => falha(() => db.query('select * from sugestoes'))), 'Visitante não vê sugestões');
+
+// ===== 010: acompanhamento =====
+await como(B, () => db.query("select marcar_acompanhamento($1, 'retomar')", [orcU]));
+const ac = (await db.query('select lembrete_em from orcamentos where id = $1', [orcU])).rows[0];
+ok(ac.lembrete_em !== null, 'Marca retomada do orçamento');
+await como(B, () => db.query(`update orcamentos set cobranca_em = '2000-01-01' where id = $1`, [orcU]));
+ok(new Date((await db.query('select cobranca_em from orcamentos where id = $1', [orcU])).rows[0].cobranca_em).getFullYear() >= 2026, 'Datas de acompanhamento usam sempre a hora do servidor');
+ok(await como(C, () => falha(() => db.query("select marcar_acompanhamento($1, 'avaliar')", [orcU]))), 'Outra empresa não marca acompanhamento');
+ok(await como(B, () => falha(() => db.query("select marcar_acompanhamento($1, 'hackear')", [orcU]))), 'Tipo inválido é recusado');
+ok(await como(B, () => falha(() => db.query(`update empresas set link_avaliacao = 'javascript:alert(1)' where id = $1`, [idB]))), 'Link de avaliação perigoso é recusado');
+ok(!(await erroDe(() => como(B, () => db.query(`update empresas set link_avaliacao = 'https://g.page/r/teste/review' where id = $1`, [idB])))), 'Link de avaliação https é aceito');
 
 // ===== 006: excluir conta =====
 ok(await como(null, () => falha(() => db.query("select excluir_minha_conta('EXCLUIR')"))), 'Visitante não exclui conta de ninguém');
