@@ -28,6 +28,8 @@ App real (React + Vite + TypeScript) com banco e login no Supabase, publicado na
 - Pagamento por Links de Pagamento da Stripe; o plano só é liberado pela função `stripe-webhook` (Supabase), que confere a assinatura da Stripe.
 - Links da Stripe já ficam em `src/lib/planos.ts` (são públicos). Podem ser trocados pelas variáveis `VITE_STRIPE_LINK_MENSAL`, `VITE_STRIPE_LINK_VITALICIO`, `VITE_STRIPE_PORTAL`.
 - Segredo no Supabase (Edge Functions → Secrets): `STRIPE_WEBHOOK_SECRET`. Nunca colocar chave secreta da Stripe na Vercel.
+- Webhook: assinatura `Stripe-Signature` (HMAC-SHA256 do corpo bruto, tolerância de 5 min) conferida antes de tudo; sem assinatura válida → 400. Testado contra a SDK oficial (`tests/assinatura-sdk.test.mts`).
+- Só os links de pagamento cadastrados em `privado.stripe_produtos` (com valor e moeda) liberam plano. Ao criar um link novo na Stripe, cadastre-o lá.
 - Aviso de cookies (só essenciais) e página /privacidade.
 
 ## Segurança (feita antes do visual)
@@ -44,7 +46,7 @@ App real (React + Vite + TypeScript) com banco e login no Supabase, publicado na
 - Fotos privadas (só a marmoraria vê); logos sem SVG; limites de tamanho e formato no servidor.
 
 ## Como colocar no ar
-1. **Supabase** → crie um projeto → SQL Editor → rode os arquivos de `supabase/migrations/` em ordem (001 a 011).
+1. **Supabase** → crie um projeto → SQL Editor → rode os arquivos de `supabase/migrations/` em ordem (001 a 012).
 2. **Supabase → Authentication:**
    - Providers → Email: deixe "Confirm email" ligado.
    - Password: mínimo 8 caracteres, exigir letras e números.

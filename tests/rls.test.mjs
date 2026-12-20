@@ -16,7 +16,7 @@ await db.exec(`
   grant usage on schema public, auth to anon, authenticated;
   grant execute on function auth.uid() to anon, authenticated;
 `);
-for (const f of ['001_veio_schema.sql', '002_funcoes_privadas.sql', '003_ferramentas.sql', '005_planos.sql', '006_excluir_conta.sql', '007_reembolso.sql', '008_ramos.sql', '009_sugestoes.sql', '010_acompanhamento.sql', '011_negociar.sql'])
+for (const f of ['001_veio_schema.sql', '002_funcoes_privadas.sql', '003_ferramentas.sql', '005_planos.sql', '006_excluir_conta.sql', '007_reembolso.sql', '008_ramos.sql', '009_sugestoes.sql', '010_acompanhamento.sql', '011_negociar.sql', '012_webhook_produtos.sql'])
   await db.exec(readFileSync(new URL('../supabase/migrations/' + f, import.meta.url), 'utf8'));
 
 const A = '11111111-1111-1111-1111-111111111111';
@@ -135,7 +135,7 @@ const stripe = async (id, tipo, obj) => { await db.exec('reset role; set role se
 await db.exec('grant usage on schema public to service_role;');
 ok(await stripe('evt_0', 'checkout.session.completed', { mode: 'subscription', payment_status: 'unpaid', client_reference_id: idB }) === 'aguardando_pagamento', 'Pagamento não confirmado não libera plano');
 ok(await stripe('evt_1', 'checkout.session.completed', { mode: 'payment', payment_status: 'paid', client_reference_id: '00000000-0000-4000-8000-000000000000' }) === 'sem_empresa', 'Pagamento sem empresa válida não libera ninguém');
-ok(await stripe('evt_2', 'checkout.session.completed', { mode: 'subscription', payment_status: 'paid', client_reference_id: idB, customer: 'cus_b', subscription: 'sub_b' }) === 'mensal', 'Assinatura mensal paga ativa o plano');
+ok(await stripe('evt_2', 'checkout.session.completed', { mode: 'subscription', payment_status: 'paid', client_reference_id: idB, customer: 'cus_b', subscription: 'sub_b', payment_link: 'plink_1UoYcnI8U0H9b25BSydXZ9iv', currency: 'brl', amount_total: 4900 }) === 'mensal', 'Assinatura mensal paga ativa o plano');
 let eB = (await db.query('select plano, plano_ate from empresas where id = $1', [idB])).rows[0];
 ok(eB.plano === 'mensal' && new Date(eB.plano_ate) > new Date(Date.now() + 30 * 864e5), 'Mensal fica liberado por um mês');
 ok(!(await erroDe(() => como(B, () => db.query('select salvar_orcamento($1::jsonb)', [JSON.stringify(dadosB)])))), 'Com o Mensal, o limite some');
@@ -145,7 +145,13 @@ ok(await stripe('evt_3', 'invoice.paid', { parent: { subscription_details: { sub
 ok(await stripe('evt_4', 'customer.subscription.deleted', { id: 'sub_b' }) === 'cancelado', 'Cancelamento da assinatura é aplicado');
 eB = (await db.query('select plano from empresas where id = $1', [idB])).rows[0];
 ok(eB.plano === 'gratis', 'Ao cancelar, volta para o grátis (dados continuam salvos)');
-ok(await stripe('evt_5', 'checkout.session.completed', { mode: 'payment', payment_status: 'paid', client_reference_id: idB, customer: 'cus_b' }) === 'vitalicio', 'Pagamento único ativa o Vitalício');
+ok(await stripe('evt_x1', 'checkout.session.completed', { mode: 'payment', payment_status: 'paid', client_reference_id: idB, customer: 'cus_b', payment_link: 'plink_JAZZBIT_outro', currency: 'brl', amount_total: 100 }) === 'produto_desconhecido', 'Pagamento de outro link da conta (Jazzbit) não libera plano');
+ok(await stripe('evt_x2', 'checkout.session.completed', { mode: 'payment', payment_status: 'paid', client_reference_id: idB, customer: 'cus_b', currency: 'brl', amount_total: 39700 }) === 'produto_desconhecido', 'Checkout sem link de pagamento não libera plano');
+ok(await stripe('evt_x3', 'checkout.session.completed', { mode: 'payment', payment_status: 'paid', client_reference_id: idB, customer: 'cus_b', payment_link: 'plink_1UoYcpI8U0H9b25BI0a288MB', currency: 'brl', amount_total: 100 }) === 'valor_incorreto', 'Valor menor que o do plano não libera');
+ok(await stripe('evt_x4', 'checkout.session.completed', { mode: 'payment', payment_status: 'paid', client_reference_id: idB, customer: 'cus_b', payment_link: 'plink_1UoYcpI8U0H9b25BI0a288MB', currency: 'usd', amount_total: 39700 }) === 'valor_incorreto', 'Moeda diferente não libera');
+ok(await stripe('evt_x5', 'checkout.session.completed', { mode: 'subscription', payment_status: 'paid', client_reference_id: idB, customer: 'cus_b', payment_link: 'plink_1UoYcpI8U0H9b25BI0a288MB', currency: 'brl', amount_total: 39700 }) === 'produto_desconhecido', 'Modo trocado (assinatura no link do Vitalício) não libera');
+ok((await db.query('select plano from empresas where id = $1', [idB])).rows[0].plano === 'gratis', 'Depois das tentativas, a empresa continua no Grátis');
+ok(await stripe('evt_5', 'checkout.session.completed', { mode: 'payment', payment_status: 'paid', client_reference_id: idB, customer: 'cus_b', payment_link: 'plink_1UoYcpI8U0H9b25BI0a288MB', currency: 'brl', amount_total: 39700 }) === 'vitalicio', 'Pagamento único ativa o Vitalício');
 ok(await stripe('evt_6', 'customer.subscription.deleted', { id: 'sub_b' }) === 'sem_empresa' && (await db.query('select plano from empresas where id = $1', [idB])).rows[0].plano === 'vitalicio', 'Cancelar assinatura não rebaixa o Vitalício');
 ok(await stripe('evt_7', 'charge.refunded', { refunded: false, customer: 'cus_b', invoice: null }) === 'ignorado', 'Reembolso parcial não mexe no plano');
 ok(await stripe('evt_8', 'charge.refunded', { refunded: true, customer: 'cus_b', invoice: null }) === 'reembolsado' && (await db.query('select plano from empresas where id = $1', [idB])).rows[0].plano === 'gratis', 'Reembolso total do Vitalício volta para o Grátis');
