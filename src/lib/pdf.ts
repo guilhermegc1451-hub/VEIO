@@ -67,7 +67,9 @@ export async function gerarPdf({ empresa, orcamento: o, itens, pedras, servicos,
   y += 25;
 
   // ---------- Tabela ----------
-  const c = { item: L + 4, mat: L + 52, med: L + 104, qtd: L + 138, val: R - 4 };
+  // Colunas com largura máxima: nada passa por cima da coluna vizinha (o texto quebra linha).
+  const c = { item: L + 4, mat: L + 44, med: L + 86, qtd: L + 117, val: R - 4 };
+  const larg = { item: 37, mat: 39, med: 28, qtd: 27, val: 30 };
   const cabecalho = () => {
     doc.setFillColor(...TINTA); doc.roundedRect(L, y - 5.5, W, 9, 2, 2, 'F');
     doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5); doc.setTextColor(255, 255, 255);
@@ -85,18 +87,28 @@ export async function gerarPdf({ empresa, orcamento: o, itens, pedras, servicos,
     const unP = it.unidade ?? 'm2';
     const medidas = it.tipo !== 'peca' || unP === 'un' ? '—'
       : unP === 'ml' ? `${numero(it.comprimento_cm)} cm` : `${numero(it.comprimento_cm)} × ${numero(it.largura_cm)} cm`;
-    const qtd = it.tipo === 'peca'
-      ? (unP === 'un' ? `${numero(it.quantidade)} un` : `${numero(it.quantidade)} · ${numero(it.area_m2)} ${unP === 'ml' ? 'm' : 'm2'}`)
-      : `${numero(it.quantidade)} ${sem2(UNIDADE_CURTA[un])}`;
-    const linhasItem = doc.splitTextToSize(it.descricao, 44);
-    const linhasMat = doc.splitTextToSize(material, 48);
-    const alt = Math.max(linhasItem.length, linhasMat.length) * 4.4 + 4;
+    // Quantidade: total na unidade do material e, embaixo, o número de peças (quando for mais de 1).
+    const qtdLinhas: string[] = it.tipo === 'peca'
+      ? (unP === 'un'
+        ? [`${numero(it.quantidade)} un`]
+        : [`${numero(it.area_m2)} ${unP === 'ml' ? 'm' : 'm2'}`, ...(Number(it.quantidade) !== 1 ? [`${numero(it.quantidade)} peças`] : [])])
+      : [`${numero(it.quantidade)} ${sem2(UNIDADE_CURTA[un])}`];
+    doc.setFont('helvetica', 'normal');
+    const linhasMed = doc.splitTextToSize(medidas, larg.med) as string[];
+    const linhasQtd = qtdLinhas.flatMap((t) => doc.splitTextToSize(t, larg.qtd) as string[]);
+    const linhasMat = doc.splitTextToSize(material, larg.mat) as string[];
+    doc.setFont('helvetica', 'bold');
+    const linhasItem = doc.splitTextToSize(it.descricao, larg.item) as string[];
+    const valor = moeda(it.subtotal);
+    const tamValor = doc.getTextWidth(valor) > larg.val ? 8 : 9.5;
+    const alt = Math.max(linhasItem.length, linhasMat.length, linhasMed.length, linhasQtd.length) * 4.4 + 4;
     if (y + alt > 262) { doc.addPage(); y = 20; cabecalho(); doc.setFontSize(9.5); }
     if (k % 2 === 1) { doc.setFillColor(...PEDRA); doc.rect(L, y - 4.6, W, alt, 'F'); }
     doc.setFont('helvetica', 'bold'); doc.setTextColor(...TINTA); doc.text(linhasItem, c.item, y);
     doc.setFont('helvetica', 'normal'); doc.text(linhasMat, c.mat, y);
-    doc.setTextColor(...CINZA); doc.text(medidas, c.med, y); doc.text(qtd, c.qtd, y);
-    doc.setTextColor(...TINTA); doc.setFont('helvetica', 'bold'); doc.text(moeda(it.subtotal), c.val, y, { align: 'right' });
+    doc.setTextColor(...CINZA); doc.text(linhasMed, c.med, y); doc.text(linhasQtd, c.qtd, y);
+    doc.setTextColor(...TINTA); doc.setFont('helvetica', 'bold'); doc.setFontSize(tamValor);
+    doc.text(valor, c.val, y, { align: 'right' }); doc.setFontSize(9.5);
     y += alt;
   });
   doc.setDrawColor(...LINHA); doc.line(L, y - 3, R, y - 3);
