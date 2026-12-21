@@ -1,4 +1,4 @@
-import { type MouseEvent } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { irPara } from '../lib/rota';
 import { LIMITE_GRATIS, PRECO } from '../lib/planos';
 import { RAMOS } from '../lib/ramos';
@@ -38,9 +38,31 @@ const PERGUNTAS = [
 ];
 
 export function Landing() {
+  // Barra fixa no celular: aparece quando o botão do topo sai da tela e some perto do convite final.
+  const ctaTopo = useRef<HTMLDivElement>(null);
+  const final = useRef<HTMLElement>(null);
+  const sentinela = useRef<HTMLDivElement>(null);
+  const [topoFora, setTopoFora] = useState(false);
+  const [finalVisivel, setFinalVisivel] = useState(false);
+  const [rolou, setRolou] = useState(false);
+  useEffect(() => {
+    if (!('IntersectionObserver' in window)) return;
+    const obs = new IntersectionObserver((itens) => {
+      for (const i of itens) {
+        if (i.target === ctaTopo.current) setTopoFora(!i.isIntersecting && i.boundingClientRect.top < 0);
+        if (i.target === final.current) setFinalVisivel(i.isIntersecting);
+        if (i.target === sentinela.current) setRolou(!i.isIntersecting);
+      }
+    });
+    [ctaTopo.current, final.current, sentinela.current].forEach((el) => el && obs.observe(el));
+    return () => obs.disconnect();
+  }, []);
+  const barra = topoFora && !finalVisivel;
+
   return (
     <div className="lp">
-      <header className="lp-topo">
+      <div ref={sentinela} className="lp-sentinela" aria-hidden="true" />
+      <header className="lp-topo" data-rolou={rolou || undefined}>
         <a href="/" className="lp-marca" aria-label="VEIO, início"><img src="/logo-veio.png" alt="VEIO" width={96} height={31} className="logo-escura" /></a>
         <nav className="lp-nav" aria-label="Seções">
           <a href="#como-funciona">Como funciona</a>
@@ -58,7 +80,7 @@ export function Landing() {
           <div className="lp-hero-texto">
             <h1>Orçamento pronto antes do cliente esfriar.</h1>
             <p className="lp-sub">Você mede, o VEIO calcula, gera o PDF com a sua logo e manda um link para o cliente aprovar pelo celular.</p>
-            <div className="lp-cta">
+            <div className="lp-cta" ref={ctaTopo}>
               <a href="/criar" onClick={ir('/criar')} className="btn btn-primario lp-btn-g">Testar grátis por 14 dias</a>
               <a href="/entrar" onClick={ir('/entrar')} className="btn btn-secundario lp-btn-g">Já tenho conta</a>
             </div>
@@ -75,8 +97,8 @@ export function Landing() {
                 </div>
                 <p className="lp-o-titulo">Orçamento nº 128</p>
                 <ul className="lp-o-itens">
-                  {EXEMPLO.map((i) => (
-                    <li key={i.nome}>
+                  {EXEMPLO.map((i, n) => (
+                    <li key={i.nome} style={{ animationDelay: `${0.35 + n * 0.22}s` }}>
                       <span className="lp-o-nome">{i.nome}</span>
                       <span className="lp-o-med">{i.medida ? `${i.medida} · ` : ''}{i.qtd}</span>
                       <span className="lp-o-valor">R$ {brl(i.valor)}</span>
@@ -202,12 +224,17 @@ export function Landing() {
           <p className="lp-ramos-nota">Outra dúvida? <a href={WHATS_VEIO} target="_blank" rel="noopener noreferrer">Fale com a gente no WhatsApp</a>.</p>
         </section>
 
-        <section className="lp-final">
+        <section className="lp-final" ref={final}>
           <Veios variante={2} />
           <h2>Seu próximo orçamento pode sair em minutos.</h2>
           <a href="/criar" onClick={ir('/criar')} className="btn lp-btn-claro lp-btn-g">Testar grátis por 14 dias</a>
         </section>
       </main>
+
+      <div className="lp-barra" data-visivel={barra || undefined} aria-hidden={!barra}>
+        <span>14 dias grátis</span>
+        <a href="/criar" onClick={ir('/criar')} className="btn btn-primario" tabIndex={barra ? 0 : -1}>Começar grátis</a>
+      </div>
 
       <footer className="lp-rodape">
         <img src="/logo-veio.png" alt="VEIO" width={80} height={26} className="logo-escura" />
