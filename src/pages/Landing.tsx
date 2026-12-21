@@ -1,0 +1,218 @@
+import { type MouseEvent } from 'react';
+import { irPara } from '../lib/rota';
+import { LIMITE_GRATIS, PRECO } from '../lib/planos';
+import { RAMOS } from '../lib/ramos';
+import { LinksLegais, WHATS_VEIO } from './Legal';
+import { IcCheckCirc, IcDinheiro, IcEnviar, IcLink, IcOk, IcPdf, IcClientes, IcPedras } from '../components/Icones';
+import { Veios } from '../components/Veios';
+import '../landing.css';
+
+const ir = (caminho: string) => (e: MouseEvent) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); irPara(caminho); };
+
+const brl = (v: number) => v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+// Orçamento de exemplo desenhado no celular do topo (valores ilustrativos, marcados como exemplo).
+const EXEMPLO = [
+  { nome: 'Bancada da cozinha', medida: '2,40 × 0,60 m', qtd: '1,44 m²', valor: 1.44 * 650 },
+  { nome: 'Rodapé', medida: '', qtd: '3,20 m', valor: 3.2 * 45 },
+  { nome: 'Cuba de inox', medida: '', qtd: '1 un', valor: 280 },
+];
+const TOTAL = EXEMPLO.reduce((s, i) => s + i.valor, 0);
+
+const RECURSOS = [
+  { Icone: IcPedras, titulo: 'Cálculo por m², metro ou unidade', texto: 'Cadastre seus materiais com o preço. Você digita a medida e o VEIO faz a conta, peça por peça.' },
+  { Icone: IcPdf, titulo: 'PDF com a sua logo', texto: 'Orçamento organizado, com seus dados, condições de pagamento, prazo e garantia.' },
+  { Icone: IcLink, titulo: 'Link para o cliente aprovar', texto: 'O cliente abre no celular, vê tudo e aprova assinando com o dedo. Sem imprimir nada.' },
+  { Icone: IcDinheiro, titulo: 'Pix no orçamento', texto: 'Coloque sua chave Pix e o cliente já vê o código para pagar depois de aprovar.' },
+  { Icone: IcEnviar, titulo: 'Botão “quero negociar”', texto: 'Se o cliente achar caro, ele avisa pelo link em vez de sumir. Você fica sabendo e responde.' },
+  { Icone: IcClientes, titulo: 'Lembretes para não perder venda', texto: 'O VEIO mostra quem não respondeu e quem falta pagar, com a mensagem pronta para o WhatsApp.' },
+];
+
+const PERGUNTAS = [
+  { p: 'Preciso instalar alguma coisa?', r: 'Não. O VEIO funciona no navegador do celular ou do computador. Se quiser, dá para adicionar o atalho na tela inicial do celular.' },
+  { p: 'Preciso de cartão para testar?', r: `Não. Você cria a conta e usa tudo liberado por 14 dias. Depois, se não assinar, continua no plano Grátis com ${LIMITE_GRATIS} orçamentos por mês.` },
+  { p: 'Posso cancelar o Mensal quando quiser?', r: 'Pode. O cancelamento é feito por você mesmo, sem multa. Seus orçamentos continuam salvos.' },
+  { p: 'E se eu me arrepender da compra?', r: 'Você tem 7 dias depois do pagamento para pedir o reembolso, como garante o Código de Defesa do Consumidor.' },
+  { p: 'Serve para o meu ramo?', r: 'Serve para quem vende sob medida: o preço pode ser por metro quadrado, por metro linear ou por unidade. Marmorarias, vidraçarias, marcenarias, serralherias, gesso, pisos e cortinas já estão na lista.' },
+  { p: 'Meus dados ficam seguros?', r: 'Cada empresa só enxerga os próprios orçamentos e clientes. O acesso é protegido por senha ou pela sua conta Google.' },
+];
+
+export function Landing() {
+  return (
+    <div className="lp">
+      <header className="lp-topo">
+        <a href="/" className="lp-marca" aria-label="VEIO, início"><img src="/logo-veio.png" alt="VEIO" width={96} height={31} className="logo-escura" /></a>
+        <nav className="lp-nav" aria-label="Seções">
+          <a href="#como-funciona">Como funciona</a>
+          <a href="#planos">Planos</a>
+          <a href="#duvidas">Dúvidas</a>
+        </nav>
+        <div className="lp-acoes">
+          <a href="/entrar" onClick={ir('/entrar')} className="lp-entrar">Entrar</a>
+          <a href="/criar" onClick={ir('/criar')} className="btn btn-primario lp-btn-p">Começar grátis</a>
+        </div>
+      </header>
+
+      <main>
+        <section className="lp-hero">
+          <div className="lp-hero-texto">
+            <h1>Orçamento pronto antes do cliente esfriar.</h1>
+            <p className="lp-sub">Você mede, o VEIO calcula, gera o PDF com a sua logo e manda um link para o cliente aprovar pelo celular.</p>
+            <div className="lp-cta">
+              <a href="/criar" onClick={ir('/criar')} className="btn btn-primario lp-btn-g">Testar grátis por 14 dias</a>
+              <a href="/entrar" onClick={ir('/entrar')} className="btn btn-secundario lp-btn-g">Já tenho conta</a>
+            </div>
+            <p className="lp-nota">Sem cartão de crédito. Funciona no celular.</p>
+          </div>
+
+          <div className="lp-palco" aria-hidden="true">
+            <Veios />
+            <div className="lp-cel">
+              <div className="lp-cel-tela">
+                <div className="lp-o-topo">
+                  <span className="lp-o-empresa">Sua empresa</span>
+                  <span className="lp-o-tag">Exemplo</span>
+                </div>
+                <p className="lp-o-titulo">Orçamento nº 128</p>
+                <ul className="lp-o-itens">
+                  {EXEMPLO.map((i) => (
+                    <li key={i.nome}>
+                      <span className="lp-o-nome">{i.nome}</span>
+                      <span className="lp-o-med">{i.medida ? `${i.medida} · ` : ''}{i.qtd}</span>
+                      <span className="lp-o-valor">R$ {brl(i.valor)}</span>
+                    </li>
+                  ))}
+                </ul>
+                <div className="lp-o-total"><span>Total</span><strong>R$ {brl(TOTAL)}</strong></div>
+                <div className="lp-o-assina">
+                  <svg viewBox="0 0 220 60" className="lp-rubrica">
+                    <path d="M8 42 C 22 10, 34 12, 30 38 S 52 52, 62 28 C 70 10, 78 44, 92 36 C 104 29, 108 20, 118 30 S 140 46, 152 26 C 160 14, 168 40, 182 34 S 204 22, 212 30" />
+                  </svg>
+                  <span className="lp-o-linha">Assinatura do cliente</span>
+                </div>
+                <div className="lp-o-aprovado"><IcCheckCirc width={18} height={18} />Aprovado pelo cliente</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="lp-sec lp-antes">
+          <h2>Do caderno para o link aprovado</h2>
+          <div className="lp-comparar">
+            <div>
+              <h3>Do jeito de sempre</h3>
+              <ul>
+                <li>Conta na calculadora, medida por medida</li>
+                <li>Orçamento escrito à mão ou digitado no WhatsApp</li>
+                <li>Cliente visualiza e some sem responder</li>
+                <li>Você esquece de cobrar quem ficou de pensar</li>
+              </ul>
+            </div>
+            <div className="lp-comparar-veio">
+              <h3>Com o VEIO</h3>
+              <ul>
+                <li><IcOk />A conta sai certa a partir da medida</li>
+                <li><IcOk />PDF profissional com a sua logo</li>
+                <li><IcOk />Cliente aprova ou pede para negociar pelo link</li>
+                <li><IcOk />Lista de quem retomar e de quem cobrar</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <section className="lp-sec" id="como-funciona">
+          <h2>Como funciona</h2>
+          <ol className="lp-passos">
+            <li><h3>Cadastre seus materiais</h3><p>Nome, tipo e preço por m², por metro ou por unidade. Uma vez só.</p></li>
+            <li><h3>Monte o orçamento</h3><p>Escolha o cliente, adicione as peças com as medidas e os serviços. O total aparece na hora.</p></li>
+            <li><h3>Mande pelo WhatsApp</h3><p>Envie o link ou o PDF. Quando o cliente aprovar, você vê no VEIO.</p></li>
+          </ol>
+        </section>
+
+        <section className="lp-sec">
+          <h2>O que ele faz por você</h2>
+          <div className="lp-recursos">
+            {RECURSOS.map(({ Icone, titulo, texto }) => (
+              <div key={titulo} className="lp-recurso">
+                <Icone width={22} height={22} />
+                <h3>{titulo}</h3>
+                <p>{texto}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="lp-sec lp-ramos">
+          <h2>Feito para quem vende sob medida</h2>
+          <ul className="lp-ramos-lista">
+            {RAMOS.filter((r) => r.id !== 'outro').map((r) => <li key={r.id}>{r.nome}</li>)}
+          </ul>
+          <p className="lp-ramos-nota">Seu ramo não está na lista? Se o seu preço é por metro ou por unidade, o VEIO serve para você.</p>
+        </section>
+
+        <section className="lp-sec" id="planos">
+          <h2>Planos</h2>
+          <p className="lp-sec-sub">Todo cadastro começa com 14 dias com tudo liberado.</p>
+          <div className="lp-planos">
+            <div className="lp-plano">
+              <h3>Grátis</h3>
+              <p className="lp-preco">R$ 0</p>
+              <ul>
+                <li><IcOk />{LIMITE_GRATIS} orçamentos por mês</li>
+                <li><IcOk />Todas as ferramentas</li>
+                <li><IcOk />Seus dados sempre salvos</li>
+              </ul>
+              <a href="/criar" onClick={ir('/criar')} className="btn btn-secundario btn-bloco">Criar conta grátis</a>
+            </div>
+            <div className="lp-plano lp-plano-destaque">
+              <h3>Mensal</h3>
+              <p className="lp-preco">R$ {PRECO.mensal}<span>/mês</span></p>
+              <ul>
+                <li><IcOk />Orçamentos ilimitados</li>
+                <li><IcOk />Link de aprovação e PDF com sua logo</li>
+                <li><IcOk />Clientes, fotos e pagamentos</li>
+                <li><IcOk />Cancele quando quiser</li>
+              </ul>
+              <a href="/criar" onClick={ir('/criar')} className="btn btn-primario btn-bloco">Começar o teste</a>
+            </div>
+            <div className="lp-plano">
+              <h3>Vitalício</h3>
+              <p className="lp-preco">R$ {PRECO.vitalicio}<span> uma vez</span></p>
+              <ul>
+                <li><IcOk />Tudo do Mensal</li>
+                <li><IcOk />Sem mensalidade</li>
+                <li><IcOk />Orçamentos ilimitados para sempre</li>
+              </ul>
+              <a href="/criar" onClick={ir('/criar')} className="btn btn-secundario btn-bloco">Começar o teste</a>
+            </div>
+          </div>
+          <p className="lp-ramos-nota">A assinatura é feita dentro do VEIO, em Ajustes → Planos, quando você quiser.</p>
+        </section>
+
+        <section className="lp-sec" id="duvidas">
+          <h2>Dúvidas</h2>
+          <div className="lp-faq">
+            {PERGUNTAS.map(({ p, r }) => (
+              <details key={p}>
+                <summary>{p}</summary>
+                <p>{r}</p>
+              </details>
+            ))}
+          </div>
+          <p className="lp-ramos-nota">Outra dúvida? <a href={WHATS_VEIO} target="_blank" rel="noopener noreferrer">Fale com a gente no WhatsApp</a>.</p>
+        </section>
+
+        <section className="lp-final">
+          <Veios variante={2} />
+          <h2>Seu próximo orçamento pode sair em minutos.</h2>
+          <a href="/criar" onClick={ir('/criar')} className="btn lp-btn-claro lp-btn-g">Testar grátis por 14 dias</a>
+        </section>
+      </main>
+
+      <footer className="lp-rodape">
+        <img src="/logo-veio.png" alt="VEIO" width={80} height={26} className="logo-escura" />
+        <LinksLegais className="links-legais" />
+      </footer>
+    </div>
+  );
+}

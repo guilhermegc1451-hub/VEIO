@@ -1,6 +1,7 @@
 import { LinksLegais } from './Legal';
 import { useEffect, useState, type FormEvent, useRef } from 'react';
 import { supabase, mensagemErro } from '../lib/supabase';
+import { irPara } from '../lib/rota';
 import { RAMOS, type Ramo } from '../lib/ramos';
 import { TURNSTILE_SITEKEY, Turnstile, type TurnstileRef } from '../components/Turnstile';
 import { avaliarSenha, emailValido } from '../lib/formato';
@@ -10,8 +11,8 @@ import { Veios } from '../components/Veios';
 
 type Modo = 'entrar' | 'criar' | 'esqueci' | 'nova-senha' | 'confira-email';
 
-export function Auth({ recuperacao, aoTrocarSenha }: { recuperacao?: boolean; aoTrocarSenha?: () => void }) {
-  const [modo, setModo] = useState<Modo>(recuperacao ? 'nova-senha' : 'entrar');
+export function Auth({ recuperacao, aoTrocarSenha, inicial = 'entrar' }: { recuperacao?: boolean; aoTrocarSenha?: () => void; inicial?: 'entrar' | 'criar' }) {
+  const [modo, setModo] = useState<Modo>(recuperacao ? 'nova-senha' : inicial);
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
   const [senha2, setSenha2] = useState('');
@@ -125,7 +126,7 @@ export function Auth({ recuperacao, aoTrocarSenha }: { recuperacao?: boolean; ao
       <section className="auth-form">
         <div className="auth-caixa entrar">
           <div className="auth-topo">
-            <img src="/logo-veio.png" alt="VEIO" width={112} height={36} className="logo-escura" />
+            <a href="/" onClick={(e) => { e.preventDefault(); irPara('/'); }} aria-label="Conhecer o VEIO"><img src="/logo-veio.png" alt="VEIO" width={112} height={36} className="logo-escura" /></a>
             <h1>{titulos[modo][0]}</h1>
             {titulos[modo][1] && <p>{titulos[modo][1]}</p>}
           </div>

@@ -8,6 +8,7 @@ import { useTema } from './lib/tema';
 import { Splash } from './components/Splash';
 import { IcAjustes, IcCheckCirc, IcClientes, IcInicio, IcLua, IcMais, IcOrcamentos, IcPedras, IcSol } from './components/Icones';
 import { Auth } from './pages/Auth';
+import { Landing } from './pages/Landing';
 import { Inicio } from './pages/Inicio';
 import { Orcamentos } from './pages/Orcamentos';
 import { Editor } from './pages/Editor';
@@ -71,8 +72,10 @@ export function App() {
     <>
       {pronto && <AvisoCookies />}
       {!splashFora && <Splash saindo={splashSaindo} />}
-      {pronto && (!sessao || recuperacao ? (
-        <Auth recuperacao={recuperacao} aoTrocarSenha={() => setTimeout(() => setRecuperacao(false), 1200)} />
+      {pronto && (!sessao && !recuperacao && caminho === '/' ? (
+        <Landing />
+      ) : !sessao || recuperacao ? (
+        <Auth key={caminho === '/criar' ? 'criar' : 'entrar'} inicial={caminho === '/criar' ? 'criar' : 'entrar'} recuperacao={recuperacao} aoTrocarSenha={() => setTimeout(() => setRecuperacao(false), 1200)} />
       ) : (
         <DadosProvider key={sessao.user.id}><Painel /></DadosProvider>
       ))}
