@@ -77,12 +77,16 @@ export function Botao({ carregando, children, className = 'btn btn-primario', ..
 export function Folha({ titulo, fechar, children }: { titulo: string; fechar: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const tid = useId();
+  // Guarda a função mais recente sem reiniciar o efeito: antes, cada letra digitada
+  // recriava a função, o efeito rodava de novo e o foco pulava para fora do campo.
+  const fecharRef = useRef(fechar);
+  fecharRef.current = fechar;
   useEffect(() => {
     const anterior = document.activeElement as HTMLElement | null;
     const el = ref.current;
     el?.querySelector<HTMLElement>('input, select, textarea, button:not([data-fechar])')?.focus();
     const tecla = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') fechar();
+      if (e.key === 'Escape') fecharRef.current();
       if (e.key === 'Tab' && el) {
         const f = el.querySelectorAll<HTMLElement>('button, input, select, textarea, a[href]');
         if (!f.length) return;
@@ -94,7 +98,7 @@ export function Folha({ titulo, fechar, children }: { titulo: string; fechar: ()
     document.addEventListener('keydown', tecla);
     document.body.style.overflow = 'hidden';
     return () => { document.removeEventListener('keydown', tecla); document.body.style.overflow = ''; anterior?.focus(); };
-  }, [fechar]);
+  }, []);
   return (
     <div className="fundo" onMouseDown={(e) => e.target === e.currentTarget && fechar()}>
       <div className="folha" role="dialog" aria-modal="true" aria-labelledby={tid} ref={ref}>
