@@ -20,7 +20,7 @@ export function listarAcompanhamento(orcs: Orcamento[], pagoPor: Map<string, num
     const negociando = !!o.negociar_em && (o.status === 'enviado' || o.status === 'rascunho')
       && (!o.lembrete_em || new Date(o.lembrete_em) < new Date(o.negociar_em));
     if (negociando) {
-      retomar.push({ tipo: 'retomar', orc: o, saldo, contexto: `Quer negociar ${MOTIVOS_NEGOCIAR[o.negociar_motivo ?? 'valor']?.texto} · ${ha(dias(o.negociar_em))}`, ordem: -1 });
+      retomar.push({ tipo: 'retomar', orc: o, saldo, contexto: `Quer negociar ${MOTIVOS_NEGOCIAR[o.negociar_motivo ?? 'valor']?.texto} · ${ha(dias(o.negociar_em))}${o.negociar_obs ? ` · “${o.negociar_obs.slice(0, 80)}${o.negociar_obs.length > 80 ? '…' : ''}”` : ''}`, ordem: -1 });
     } else if (o.status === 'enviado' && dias(o.criado_em) >= ESPERA_RETOMAR && dias(o.lembrete_em) >= INTERVALO) {
       const contexto = o.visto_em ? `Abriu ${ha(dias(o.visto_em))} e não respondeu` : `Enviado ${ha(dias(o.criado_em))} · ainda não abriu`;
       retomar.push({ tipo: 'retomar', orc: o, saldo, contexto, ordem: o.visto_em ? 0 : 1 });

@@ -49,8 +49,33 @@ export function Ver({ id }: { id: string }) {
     if (!orc) return;
     const { error } = await supabase.from('orcamentos').update({ negociar_em: null }).eq('id', orc.id);
     if (error) { avisar(mensagemErro(error), true); return; }
-    setOrc({ ...orc, negociar_em: null, negociar_motivo: null });
+    setOrc({ ...orc, negociar_em: null, negociar_motivo: null, negociar_obs: null });
+    setResponder(false);
     avisar('Negociação marcada como resolvida.');
+  }
+
+  // Responder ao pedido de negociação pelo WhatsApp do cliente, com a mensagem pronta para editar.
+  const [responder, setResponder] = useState(false);
+  const [resposta, setResposta] = useState('');
+  const [comLink, setComLink] = useState(true);
+  function abrirResposta() {
+    if (!orc) return;
+    const nome = orc.cliente_nome.trim().split(/\s+/)[0];
+    const sobre = MOTIVOS_NEGOCIAR[orc.negociar_motivo ?? 'valor']?.texto;
+    setResposta(`Oi, ${nome}! Aqui é da ${empresa?.nome}. Vi que você quer conversar sobre ${sobre} do orçamento nº ${orc.numero}. `);
+    setComLink(true);
+    setResponder(true);
+  }
+  async function enviarResposta() {
+    if (!orc?.cliente_telefone) return;
+    const texto = resposta.trim() + (comLink ? `\n\n${link}` : '');
+    window.open(linkWhatsApp(orc.cliente_telefone, texto), '_blank', 'noopener,noreferrer');
+    setResponder(false);
+    const { data: quando } = await supabase.rpc('marcar_acompanhamento', { p_orcamento: orc.id, p_tipo: 'retomar' });
+    setOrc({ ...orc, lembrete_em: typeof quando === 'string' ? quando : new Date().toISOString() });
+  }
+  async function copiarResposta() {
+    try { await navigator.clipboard.writeText(resposta.trim() + (comLink ? `\n\n${link}` : '')); avisar('Mensagem copiada.'); } catch { avisar('Não foi possível copiar.', true); }
   }
 
 
@@ -143,12 +168,21 @@ export function Ver({ id }: { id: string }) {
       </header>
 
       {orc.negociar_em && !orc.aprovado_em && (orc.status === 'enviado' || orc.status === 'rascunho') && (
-        <div className="alerta alerta-aviso entrar" role="status" style={{ marginBottom: 12 }}>
-          <IcEnviar />
-          <span style={{ flex: 1 }}>O cliente quer negociar <strong>{MOTIVOS_NEGOCIAR[orc.negociar_motivo ?? 'valor']?.texto}</strong> ({quando(orc.negociar_em)}).
-            {' '}<button className="link" onClick={resolverNegociacao}>Marcar como resolvido</button>
-          </span>
-        </div>
+        <section className="negociacao entrar" aria-label="Pedido de negociação">
+          <div className="neg-cab">
+            <IcEnviar />
+            <div>
+              <strong>O cliente quer negociar {MOTIVOS_NEGOCIAR[orc.negociar_motivo ?? 'valor']?.texto}</strong>
+              <span>Pedido {quando(orc.negociar_em)}{orc.lembrete_em && new Date(orc.lembrete_em) > new Date(orc.negociar_em) ? ` · você respondeu ${quando(orc.lembrete_em)}` : ''}</span>
+            </div>
+          </div>
+          {orc.negociar_obs && <blockquote className="neg-obs">“{orc.negociar_obs}”</blockquote>}
+          <div className="neg-acoes">
+            <button className="btn btn-primario" onClick={abrirResposta}><IcEnviar />Responder</button>
+            {planoAtivo(empresa) && <button className="btn btn-secundario" onClick={() => irPara(`/orcamentos/${orc.id}/editar`)}><IcEditar />Ajustar orçamento</button>}
+            <button className="btn btn-fantasma" onClick={resolverNegociacao}><IcCheckCirc />Resolvido</button>
+          </div>
+        </section>
       )}
       {orc.aprovado_em ? (
         <div className="alerta alerta-ok entrar" role="status" style={{ marginBottom: 12, flexWrap: 'wrap' }}><IcCheckCirc /><span><strong>{orc.aprovado_por}</strong> aprovou{assinatura ? ' e assinou' : ''} pelo link em {quando(orc.aprovado_em)}.</span>
@@ -239,6 +273,26 @@ export function Ver({ id }: { id: string }) {
       </div>
 
       {novoPag && <FolhaPagamento orc={orc} falta={falta} fechar={() => setNovoPag(false)} salvo={() => { setNovoPag(false); carregar(); }} />}
+
+      {responder && (
+        <Folha titulo="Responder ao cliente" fechar={() => setResponder(false)}>
+          <form className="pilha" onSubmit={(e) => { e.preventDefault(); enviarResposta(); }} noValidate>
+            {orc.negociar_obs && <blockquote className="neg-obs">“{orc.negociar_obs}”</blockquote>}
+            <div className="campo">
+              <label htmlFor="resp-neg">Sua resposta</label>
+              <textarea id="resp-neg" className="entrada" style={{ minHeight: 120 }} value={resposta} onChange={(e) => setResposta(e.target.value)} onFocus={(e) => { const n = e.currentTarget.value.length; e.currentTarget.setSelectionRange(n, n); }} maxLength={1500} />
+            </div>
+            <label className="neg-check"><input type="checkbox" checked={comLink} onChange={(e) => setComLink(e.target.checked)} />Mandar o link do orçamento junto</label>
+            <p className="sub">Se mudou valor, prazo ou pagamento, ajuste o orçamento antes: o link já mostra a versão nova.</p>
+            {orc.cliente_telefone
+              ? <Botao type="submit" className="btn btn-primario btn-bloco" disabled={!resposta.trim()}><IcEnviar />Enviar pelo WhatsApp</Botao>
+              : <>
+                  <p className="sub">Este orçamento não tem o WhatsApp do cliente. Copie a mensagem ou adicione o número em Editar.</p>
+                  <button type="button" className="btn btn-secundario btn-bloco" onClick={copiarResposta}><IcCopiar />Copiar mensagem</button>
+                </>}
+          </form>
+        </Folha>
+      )}
 
       {confirmar && (
         <Folha titulo="Apagar orçamento?" fechar={() => setConfirmar(false)}>

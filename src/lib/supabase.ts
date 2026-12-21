@@ -35,7 +35,7 @@ export interface Orcamento {
   criado_em: string; atualizado_em: string; cond_pagamento: string | null; prazo_entrega: string | null; garantia: string | null;
   token_publico: string; visto_em: string | null; aprovado_em: string | null; aprovado_por: string | null;
   lembrete_em?: string | null; cobranca_em?: string | null; avaliacao_em?: string | null;
-  negociar_em?: string | null; negociar_motivo?: 'valor' | 'pagamento' | 'prazo' | 'itens' | null;
+  negociar_em?: string | null; negociar_motivo?: 'valor' | 'pagamento' | 'prazo' | 'itens' | null; negociar_obs?: string | null;
 }
 
 export const MOTIVOS_NEGOCIAR: Record<string, { rotulo: string; texto: string }> = {
@@ -52,7 +52,7 @@ export interface Item {
 export interface Pagamento { id: string; orcamento_id: string; valor: number; forma: string; pago_em: string; observacao: string | null }
 
 export const CAMPOS_ORC =
-  'id, empresa_id, numero, cliente_id, cliente_nome, cliente_telefone, status, observacoes, desconto, subtotal, total, validade_dias, criado_em, atualizado_em, cond_pagamento, prazo_entrega, garantia, token_publico, visto_em, aprovado_em, aprovado_por, lembrete_em, cobranca_em, avaliacao_em, negociar_em, negociar_motivo';
+  'id, empresa_id, numero, cliente_id, cliente_nome, cliente_telefone, status, observacoes, desconto, subtotal, total, validade_dias, criado_em, atualizado_em, cond_pagamento, prazo_entrega, garantia, token_publico, visto_em, aprovado_em, aprovado_por, lembrete_em, cobranca_em, avaliacao_em, negociar_em, negociar_motivo, negociar_obs';
 
 // Traduz erros para mensagens claras (sem expor detalhes internos).
 export function mensagemErro(e: unknown): string {

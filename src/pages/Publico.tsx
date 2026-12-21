@@ -69,7 +69,7 @@ export function Publico({ token }: { token: string }) {
     if (!motivo) { setErroNeg('Escolha o que você quer negociar.'); return; }
     setErroNeg('');
     setEnviando(true);
-    const { error } = await supabase.rpc('pedir_negociacao', { p_token: token, p_motivo: motivo });
+    const { error } = await supabase.rpc('pedir_negociacao', { p_token: token, p_motivo: motivo, p_obs: extra.trim().slice(0, 500) || null });
     setEnviando(false);
     if (error) { setErroNeg(mensagemErro(error)); return; }
     setNegociar(false);

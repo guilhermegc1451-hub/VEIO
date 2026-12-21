@@ -16,7 +16,7 @@ await db.exec(`
   grant usage on schema public, auth to anon, authenticated;
   grant execute on function auth.uid() to anon, authenticated;
 `);
-for (const f of ['001_veio_schema.sql', '002_funcoes_privadas.sql', '003_ferramentas.sql', '005_planos.sql', '006_excluir_conta.sql', '007_reembolso.sql', '008_ramos.sql', '009_sugestoes.sql', '010_acompanhamento.sql', '011_negociar.sql', '012_webhook_produtos.sql', '013_assinatura_pix.sql', '014_stripe_teste.sql'])
+for (const f of ['001_veio_schema.sql', '002_funcoes_privadas.sql', '003_ferramentas.sql', '005_planos.sql', '006_excluir_conta.sql', '007_reembolso.sql', '008_ramos.sql', '009_sugestoes.sql', '010_acompanhamento.sql', '011_negociar.sql', '012_webhook_produtos.sql', '013_assinatura_pix.sql', '014_stripe_teste.sql', '015_negociar_obs.sql'])
   await db.exec(readFileSync(new URL('../supabase/migrations/' + f, import.meta.url), 'utf8'));
 
 const A = '11111111-1111-1111-1111-111111111111';
@@ -234,16 +234,20 @@ await db.query(`update orcamentos set status = 'enviado', aprovado_em = null whe
 await db.exec(`set session_replication_role = origin`);
 ok(await como(null, () => falha(() => db.query("select pedir_negociacao($1, 'desconto_gratis')", [tokU]))), 'Motivo inválido é recusado');
 ok(await como(null, () => falha(() => db.query("select pedir_negociacao('00000000-0000-4000-8000-000000000000', 'valor')"))), 'Link inventado não registra negociação');
-await como(null, () => db.query("select pedir_negociacao($1, 'valor')", [tokU]));
-let ng = (await db.query('select negociar_em, negociar_motivo from orcamentos where id = $1', [orcU])).rows[0];
+await como(null, () => db.query("select pedir_negociacao($1, 'valor', $2)", [tokU, '  consigo fechar\u0007 se parcelar em 3x\n' + 'x'.repeat(600)]));
+let ng = (await db.query('select negociar_em, negociar_motivo, negociar_obs from orcamentos where id = $1', [orcU])).rows[0];
 ok(ng.negociar_em !== null && ng.negociar_motivo === 'valor', 'Cliente pede para negociar pelo link, sem login');
+ok(ng.negociar_obs.startsWith('consigo fechar se parcelar em 3x') && ng.negociar_obs.length <= 500, 'Explicação do cliente fica salva, limpa e com no máximo 500 caracteres');
+ok((await como(null, () => db.query('select orcamento_publico($1) j', [tokU]))).rows[0].j.negociar_obs === undefined, 'Link público não devolve a explicação');
+await como(B, () => db.query(`update orcamentos set negociar_obs = 'texto forjado' where id = $1`, [orcU]));
+ok((await db.query('select negociar_obs from orcamentos where id = $1', [orcU])).rows[0].negociar_obs.startsWith('consigo'), 'Empresa não consegue alterar a explicação do cliente');
 ok((await como(null, () => db.query('select orcamento_publico($1) j', [tokU]))).rows[0].j.negociar_motivo === 'valor', 'Link mostra que o pedido foi feito');
 await como(B, () => db.query(`update orcamentos set negociar_em = now() + interval '1 day', negociar_motivo = 'prazo' where id = $1`, [orcU]));
 ng = (await db.query('select negociar_motivo from orcamentos where id = $1', [orcU])).rows[0];
 ok(ng.negociar_motivo === 'valor', 'Empresa não consegue forjar pedido de negociação');
 await como(B, () => db.query(`update orcamentos set negociar_em = null where id = $1`, [orcU]));
-ng = (await db.query('select negociar_em, negociar_motivo from orcamentos where id = $1', [orcU])).rows[0];
-ok(ng.negociar_em === null && ng.negociar_motivo === null, 'Empresa marca a negociação como resolvida');
+ng = (await db.query('select negociar_em, negociar_motivo, negociar_obs from orcamentos where id = $1', [orcU])).rows[0];
+ok(ng.negociar_em === null && ng.negociar_motivo === null && ng.negociar_obs === null, 'Empresa marca a negociação como resolvida (explicação some junto)');
 await como(null, () => db.query("select aprovar_orcamento($1, 'Cliente U')", [tokU]));
 ok(await como(null, () => falha(() => db.query("select pedir_negociacao($1, 'valor')", [tokU]))), 'Depois de aprovado não dá para pedir negociação');
 
