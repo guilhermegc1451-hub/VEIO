@@ -9,7 +9,7 @@ import { listarAcompanhamento } from '../lib/acompanhamento';
 import { Vazio } from '../components/UI';
 import { Veios } from '../components/Veios';
 import { LinhaOrcamento } from '../components/LinhaOrcamento';
-import { IcMais, IcPedras, IcServicos } from '../components/Icones';
+import { IcCheckCirc, IcClientes, IcMais, IcPedras, IcServicos } from '../components/Icones';
 
 const APROVADOS = ['aprovado', 'producao', 'instalado'];
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -65,6 +65,21 @@ export function Inicio() {
       recentes: lista.slice(0, 5),
       atencao, pagoPor,
       acomp: listarAcompanhamento(lista, pagoPor),
+      meses: Array.from({ length: 6 }, (_, i) => {
+        const d = new Date(agora.getFullYear(), agora.getMonth() - 5 + i, 1);
+        const doM = lista.filter((o) => { const c = new Date(o.criado_em); return c.getMonth() === d.getMonth() && c.getFullYear() === d.getFullYear(); });
+        return {
+          rotulo: MESES[d.getMonth()].slice(0, 3),
+          orcado: doM.reduce((s, o) => s + Number(o.total), 0),
+          aprovado: doM.filter((o) => APROVADOS.includes(o.status)).reduce((s, o) => s + Number(o.total), 0),
+        };
+      }),
+      funil: [
+        { rotulo: 'Criados', qtd: mes.length },
+        { rotulo: 'Enviados', qtd: enviadosMes.length },
+        { rotulo: 'Vistos pelo cliente', qtd: mes.filter((o) => o.visto_em).length },
+        { rotulo: 'Aprovados', qtd: aprovMes.length },
+      ],
     };
   }, [orcs, pagos]);
 
@@ -90,11 +105,16 @@ export function Inicio() {
         </div>
       ) : (
         <>
-          <section className="heroi entrar-2" aria-label="Resumo do mês">
+        <div className="inicio">
+        <div className="inicio-main">
+          <section className="heroi entrar-2 in-heroi" aria-label="Resumo do mês">
             <Veios />
-            <p className="sobrancelha">Aprovado em {MESES[new Date().getMonth()]}</p>
-            <p className="grande">{orcs ? moeda(r.aprovadoMes) : '—'}</p>
-            <p className="sub-heroi">de {moeda(r.orcadoMes)} orçados no mês</p>
+            <div className="heroi-texto">
+              <p className="sobrancelha">Aprovado em {MESES[new Date().getMonth()]}</p>
+              <p className="grande">{orcs ? moeda(r.aprovadoMes) : '—'}</p>
+              <p className="sub-heroi">de {moeda(r.orcadoMes)} orçados no mês</p>
+            </div>
+            <Grafico meses={r.meses} />
             <div className="linha-heroi">
               <div><strong>{r.qtdMes}</strong><span>orçamentos</span></div>
               <div><strong>{r.taxa}%</strong><span>fechamento</span></div>
@@ -102,42 +122,21 @@ export function Inicio() {
             </div>
           </section>
 
-          <div className="stats entrar-3" style={{ marginTop: 12 }}>
+          <div className="stats entrar-3 in-stats" style={{ marginTop: 12 }}>
             <div className="stat"><span className="v">{moeda(r.aReceber)}</span><span className="r">a receber</span></div>
             <div className="stat"><span className="v">{moeda(r.ticket)}</span><span className="r">ticket médio</span></div>
             <div className="stat"><span className="v">{r.abertos}</span><span className="r">clientes abriram e não responderam</span></div>
             <div className="stat"><span className="v">{r.rascunhos}</span><span className="r">rascunhos para enviar</span></div>
           </div>
 
-          {sit.tipo === 'gratis' && (
-            <button className="uso-gratis entrar-3" onClick={() => irPara('/planos')}>
-              <div><strong>Plano grátis</strong><span>{Math.min(usoMes, LIMITE_GRATIS)} de {LIMITE_GRATIS} orçamentos usados em {mesAtual()}</span></div>
-              <div className="ca-uso-barra" aria-hidden="true">{Array.from({ length: LIMITE_GRATIS }, (_, i) => <span key={i} className={i < usoMes ? 'on' : ''} />)}</div>
-              <span className="uso-link">Ver planos</span>
-            </button>
-          )}
-
-          {r.acomp.retomar.length + r.acomp.cobrar.length + r.acomp.avaliar.length > 0 && (
-            <section className="acomp-resumo entrar-3" aria-labelledby="t-acomp">
-              <div className="secao-cab"><h2 className="rotulo" id="t-acomp">Para fazer hoje</h2></div>
-              <div className="acomp-grade">
-                {([['retomar', 'para retomar', r.acomp.retomar.length], ['cobrar', 'para cobrar', r.acomp.cobrar.length], ['avaliar', 'pedir avaliação', r.acomp.avaliar.length]] as const).map(([id, rot, qtd]) => (
-                  <button key={id} className={`stat acomp-stat${qtd ? ' tem' : ''}`} onClick={() => irPara(`/acompanhamento?aba=${id}`)}>
-                    <span className="v">{qtd}</span><span className="r">{rot}</span>
-                  </button>
-                ))}
-              </div>
-            </section>
-          )}
-
           {r.atencao.length > 0 && (
-            <section className="secao entrar-4" aria-labelledby="t-atencao">
+            <section className="secao entrar-4 in-atencao" aria-labelledby="t-atencao">
               <div className="secao-cab"><h2 className="rotulo" id="t-atencao">Precisa de atenção</h2></div>
               <div className="lista">{r.atencao.map((o) => <LinhaOrcamento key={o.id} o={o} saldo={APROVADOS.includes(o.status) ? Number(o.total) - (r.pagoPor.get(o.id) ?? 0) : undefined} />)}</div>
             </section>
           )}
 
-          <section className="secao entrar-4" aria-labelledby="t-recentes">
+          <section className="secao entrar-4 in-recentes" aria-labelledby="t-recentes">
             <div className="secao-cab">
               <h2 className="rotulo" id="t-recentes">Últimos orçamentos</h2>
               {r.recentes.length > 0 && <button className="link" onClick={() => irPara('/orcamentos')}>Ver todos</button>}
@@ -150,6 +149,53 @@ export function Inicio() {
                 </div>
               ) : <div className="lista">{r.recentes.map((o) => <LinhaOrcamento key={o.id} o={o} />)}</div>}
           </section>
+        </div>
+
+        <aside className="inicio-lado" aria-label="Atalhos e resumo">
+          {sit.tipo === 'gratis' && (
+            <button className="uso-gratis entrar-3 in-uso" onClick={() => irPara('/planos')}>
+              <div><strong>Plano grátis</strong><span>{Math.min(usoMes, LIMITE_GRATIS)} de {LIMITE_GRATIS} orçamentos usados em {mesAtual()}</span></div>
+              <div className="ca-uso-barra" aria-hidden="true">{Array.from({ length: LIMITE_GRATIS }, (_, i) => <span key={i} className={i < usoMes ? 'on' : ''} />)}</div>
+              <span className="uso-link">Ver planos</span>
+            </button>
+          )}
+
+          {r.acomp.retomar.length + r.acomp.cobrar.length + r.acomp.avaliar.length > 0 && (
+            <section className="acomp-resumo entrar-3 in-hoje" aria-labelledby="t-acomp">
+              <div className="secao-cab"><h2 className="rotulo" id="t-acomp">Para fazer hoje</h2></div>
+              <div className="acomp-grade">
+                {([['retomar', 'para retomar', r.acomp.retomar.length], ['cobrar', 'para cobrar', r.acomp.cobrar.length], ['avaliar', 'pedir avaliação', r.acomp.avaliar.length]] as const).map(([id, rot, qtd]) => (
+                  <button key={id} className={`stat acomp-stat${qtd ? ' tem' : ''}`} onClick={() => irPara(`/acompanhamento?aba=${id}`)}>
+                    <span className="v">{qtd}</span><span className="r">{rot}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+
+          <section className="cartao in-funil" aria-labelledby="t-funil">
+            <h2 className="rotulo" id="t-funil">Funil de {MESES[new Date().getMonth()]}</h2>
+            <ul className="funil">
+              {r.funil.map((f) => (
+                <li key={f.rotulo}>
+                  <div className="funil-txt"><span>{f.rotulo}</span><strong>{f.qtd}</strong></div>
+                  <div className="funil-barra"><i style={{ transform: `scaleX(${r.funil[0].qtd ? f.qtd / r.funil[0].qtd : 0})` }} /></div>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section className="cartao in-atalhos" aria-labelledby="t-atalhos">
+            <h2 className="rotulo" id="t-atalhos">Atalhos</h2>
+            <div className="atalhos">
+              {planoAtivo(empresa) && <button className="atalho" onClick={() => irPara('/orcamentos/novo')}><IcMais />Novo orçamento</button>}
+              <button className="atalho" onClick={() => irPara('/clientes')}><IcClientes />Clientes</button>
+              <button className="atalho" onClick={() => irPara('/catalogo')}><IcPedras />{vocab(empresa?.ramo).materiais}</button>
+              <button className="atalho" onClick={() => irPara('/acompanhamento')}><IcCheckCirc />Acompanhamento</button>
+            </div>
+          </section>
+        </aside>
+        </div>
         </>
       )}
 
@@ -163,5 +209,25 @@ export function Inicio() {
         <span>Tem uma ideia para o VEIO? <strong>Conte para a gente</strong></span>
       </button>
     </>
+  );
+}
+
+function Grafico({ meses }: { meses: { rotulo: string; orcado: number; aprovado: number }[] }) {
+  const max = Math.max(...meses.map((m) => m.orcado), 1);
+  return (
+    <figure className="grafico" aria-label="Orçado e aprovado nos últimos 6 meses">
+      <div className="grafico-barras">
+        {meses.map((m, i) => (
+          <div key={i} className="grafico-col" title={`${m.rotulo}: ${moeda(m.aprovado)} aprovados de ${moeda(m.orcado)}`}>
+            <div className="grafico-pilha">
+              <i className="g-orcado" style={{ height: `${(m.orcado / max) * 100}%` }} />
+              <i className="g-aprovado" style={{ height: `${(m.aprovado / max) * 100}%` }} />
+            </div>
+            <span>{m.rotulo}</span>
+          </div>
+        ))}
+      </div>
+      <figcaption><span><i className="g-orcado" />Orçado</span><span><i className="g-aprovado" />Aprovado</span></figcaption>
+    </figure>
   );
 }
