@@ -63,7 +63,10 @@ export function Landing() {
     <div className="lp">
       <div ref={sentinela} className="lp-sentinela" aria-hidden="true" />
       <header className="lp-topo" data-rolou={rolou || undefined}>
-        <a href="/" className="lp-marca" aria-label="VEIO, início"><img src="/logo-veio.png" alt="VEIO" width={96} height={31} className="logo-escura" /></a>
+        <a href="/" className="lp-marca" aria-label="VEIO, início">
+          <img src="/logo-veio-branca.png" alt="VEIO" width={96} height={31} className="lp-logo-capa" />
+          <img src="/logo-veio.png" alt="" width={96} height={31} className="lp-logo-rolou logo-escura" />
+        </a>
         <nav className="lp-nav" aria-label="Seções">
           <a href="#como-funciona">Como funciona</a>
           <a href="#planos">Planos</a>
@@ -76,19 +79,20 @@ export function Landing() {
       </header>
 
       <main>
+        <div className="lp-capa">
+        <div className="lp-capa-fundo" aria-hidden="true"><Veios /><Veios variante={2} /></div>
         <section className="lp-hero">
           <div className="lp-hero-texto">
             <h1>Orçamento pronto antes do cliente esfriar.</h1>
             <p className="lp-sub">Você mede, o VEIO calcula, gera o PDF com a sua logo e manda um link para o cliente aprovar pelo celular.</p>
             <div className="lp-cta" ref={ctaTopo}>
-              <a href="/criar" onClick={ir('/criar')} className="btn btn-primario lp-btn-g">Testar grátis por 14 dias</a>
-              <a href="/entrar" onClick={ir('/entrar')} className="btn btn-secundario lp-btn-g">Já tenho conta</a>
+              <a href="/criar" onClick={ir('/criar')} className="btn lp-btn-claro lp-btn-g">Testar grátis por 14 dias</a>
+              <a href="/entrar" onClick={ir('/entrar')} className="btn lp-btn-vidro lp-btn-g">Já tenho conta</a>
             </div>
             <p className="lp-nota">Sem cartão de crédito. Funciona no celular.</p>
           </div>
 
           <div className="lp-palco" aria-hidden="true">
-            <Veios />
             <div className="lp-cel">
               <div className="lp-cel-tela">
                 <div className="lp-o-topo">
@@ -117,6 +121,7 @@ export function Landing() {
             </div>
           </div>
         </section>
+        </div>
 
         <section className="lp-sec lp-antes">
           <h2>Do caderno para o link aprovado</h2>
@@ -149,6 +154,53 @@ export function Landing() {
             <li><h3>Monte o orçamento</h3><p>Escolha o cliente, adicione as peças com as medidas e os serviços. O total aparece na hora.</p></li>
             <li><h3>Mande pelo WhatsApp</h3><p>Envie o link ou o PDF. Quando o cliente aprovar, você vê no VEIO.</p></li>
           </ol>
+        </section>
+
+        <section className="lp-sec lp-pdf-sec">
+          <div className="lp-pdf-texto">
+            <h2>O orçamento que seu cliente recebe</h2>
+            <p>Um PDF limpo, com a sua logo, as peças com medida e valor, as condições de pagamento, o prazo e a garantia. Embaixo, um código para o cliente aprovar pelo celular, e o espaço da assinatura.</p>
+            <ul className="lp-pdf-lista">
+              <li><IcOk />Sai pronto para mandar no WhatsApp</li>
+              <li><IcOk />Mostra a chave Pix com o valor</li>
+              <li><IcOk />Depois de aprovado, vem com a assinatura do cliente</li>
+            </ul>
+          </div>
+          <div className="lp-folha-palco" aria-hidden="true">
+            <div className="lp-folha">
+              <div className="lp-f-topo">
+                <div className="lp-f-empresa">
+                  <span className="lp-f-logo">Sua logo</span>
+                  <div><strong>Sua empresa</strong><span>(11) 90000-0000 · Sua cidade</span></div>
+                </div>
+                <div className="lp-f-num"><span>Orçamento</span><strong>Nº 128</strong><span>Válido por 15 dias</span></div>
+              </div>
+              <div className="lp-f-para"><span>Para</span><strong>Nome do cliente</strong></div>
+              <div className="lp-f-tabela">
+                <div className="lp-f-cab"><span>Item</span><span>Medidas</span><span>Qtd.</span><span>Valor</span></div>
+                {EXEMPLO.map((i) => (
+                  <div className="lp-f-linha" key={i.nome}><span>{i.nome}</span><span>{i.medida || '—'}</span><span>{i.qtd}</span><span>R$ {brl(i.valor)}</span></div>
+                ))}
+              </div>
+              <div className="lp-f-totais">
+                <div className="lp-f-sub"><span>Subtotal</span><span>R$ {brl(TOTAL)}</span></div>
+                <div className="lp-f-total"><span>Total</span><strong>R$ {brl(TOTAL)}</strong></div>
+              </div>
+              <div className="lp-f-cond">
+                <div><span>Pagamento</span>50% na aprovação</div>
+                <div><span>Prazo</span>10 dias úteis</div>
+                <div><span>Garantia</span>12 meses</div>
+              </div>
+              <div className="lp-f-pix"><span>Pix</span>Chave Pix da sua empresa · copia e cola com o valor de R$ {brl(TOTAL)}</div>
+              <div className="lp-f-obs"><span>Observações</span>Medidas conferidas no local. Instalação inclusa.</div>
+              <div className="lp-f-rodape">
+                <div className="lp-f-qr"><i /><div><strong>Aprove pelo celular</strong><span>Aponte a câmera ou abra o link.</span></div></div>
+                <div className="lp-f-ass"><i />Cliente</div>
+              </div>
+              <div className="lp-f-pe"><span>Sua empresa · Orçamento nº 128</span><span>Feito com VEIO</span></div>
+            </div>
+            <span className="lp-folha-tag">Exemplo</span>
+          </div>
         </section>
 
         <section className="lp-sec">
