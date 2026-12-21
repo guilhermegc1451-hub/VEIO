@@ -195,7 +195,7 @@ function Painel() {
           </div>
           <BotaoTema />
         </header>
-        <main className="conteudo" key={caminho}>
+        <main className="conteudo" key={caminho} data-tela={tela.nome}>
           {empresa && sit.tipo === 'gratis' && usoMes >= LIMITE_GRATIS && tela.nome !== 'planos' && (
             <div className="faixa-plano" role="status"><span>Você usou os {LIMITE_GRATIS} orçamentos grátis de {mesAtual()}.</span><button onClick={() => setCartao('limite')}>Assinar agora</button></div>
           )}

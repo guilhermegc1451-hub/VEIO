@@ -555,3 +555,47 @@ select.entrada { appearance: none; background-image: url("data:image/svg+xml,%3C
   .inicio-main > *, .inicio-lado > * { order: 0; }
   .in-hoje { display: grid; gap: 10px; }
 }
+
+/* ===================== Computador: todas as telas usam a largura ===================== */
+@media (min-width: 1180px) {
+  .conteudo:not([data-tela='planos']) { max-width: 1320px; }
+  .conteudo > .faixa-plano { grid-column: 1 / -1; column-span: all; }
+
+  /* listas em duas colunas */
+  .conteudo[data-tela='orcamentos'] .lista,
+  .conteudo[data-tela='clientes'] .lista,
+  .conteudo[data-tela='acompanhamento'] .lista,
+  .conteudo[data-tela='catalogo'] .lista { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+
+  /* orçamento aberto: documento à esquerda, ações à direita */
+  .conteudo[data-tela='ver'] { display: grid; grid-template-columns: minmax(0, 1fr) 400px; column-gap: 28px; align-content: start; }
+  .conteudo[data-tela='ver'] > * { grid-column: 2; }
+  .conteudo[data-tela='ver'] > .topo, .conteudo[data-tela='ver'] > .alerta { grid-column: 1 / -1; }
+  .conteudo[data-tela='ver'] > .cartao.entrar { grid-column: 1; grid-row: span 12; align-self: start; padding: 28px; }
+  .conteudo[data-tela='ver'] > .acoes:first-of-type, .conteudo[data-tela='ver'] > .secao:first-of-type { margin-top: 0; }
+  .conteudo[data-tela='ver'] > .secao { margin-top: 20px; }
+
+  /* novo / editar: formulário à esquerda, fechamento fixo à direita */
+  .conteudo[data-tela='novo'], .conteudo[data-tela='editar'] { display: grid; grid-template-columns: minmax(0, 1fr) 400px; column-gap: 28px; align-content: start; }
+  .conteudo[data-tela='novo'] > *, .conteudo[data-tela='editar'] > * { grid-column: 1; }
+  .conteudo[data-tela='novo'] > .topo, .conteudo[data-tela='editar'] > .topo { grid-column: 1 / -1; }
+  .conteudo[data-tela='novo'] > [aria-labelledby='t-fim'], .conteudo[data-tela='editar'] > [aria-labelledby='t-fim'] { grid-column: 2; grid-row: 2 / span 3; position: sticky; top: 36px; align-self: start; margin-top: 0; }
+
+  /* cliente: resumo à esquerda, histórico à direita */
+  .conteudo[data-tela='cliente'] { display: grid; grid-template-columns: 360px minmax(0, 1fr); column-gap: 28px; align-content: start; }
+  .conteudo[data-tela='cliente'] > * { grid-column: 1; }
+  .conteudo[data-tela='cliente'] > .topo { grid-column: 1 / -1; }
+  .conteudo[data-tela='cliente'] > .stats { grid-template-columns: 1fr 1fr; }
+  .conteudo[data-tela='cliente'] > .secao { grid-column: 2; grid-row: 2 / span 4; margin-top: 0; align-self: start; }
+
+  /* ajustes: seções em duas colunas */
+  .conteudo[data-tela='ajustes'] { column-count: 2; column-gap: 28px; }
+  .conteudo[data-tela='ajustes'] > * { break-inside: avoid; }
+  .conteudo[data-tela='ajustes'] > .topo { column-span: all; }
+  .conteudo[data-tela='ajustes'] > .cartao { margin-bottom: 0; }
+  .conteudo[data-tela='ajustes'] > .secao:first-of-type, .conteudo[data-tela='ajustes'] > section:nth-of-type(2) { margin-top: 0; }
+}
+@media (min-width: 1180px) and (max-width: 1399px) {
+  .conteudo[data-tela='ver'], .conteudo[data-tela='novo'], .conteudo[data-tela='editar'] { grid-template-columns: minmax(0, 1fr) 340px; column-gap: 24px; }
+  .inicio { grid-template-columns: minmax(0, 1fr) 300px; }
+}
