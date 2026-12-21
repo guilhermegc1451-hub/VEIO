@@ -61,5 +61,18 @@
         }
       ]
     }
+  ],
+  "redirects": [
+    {
+      "source": "/:caminho*",
+      "has": [
+        {
+          "type": "host",
+          "value": "veiomc.vercel.app"
+        }
+      ],
+      "destination": "https://www.veioapp.com.br/:caminho*",
+      "permanent": true
+    }
   ]
 }
