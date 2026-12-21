@@ -9,6 +9,7 @@ import { Splash } from './components/Splash';
 import { IcAjustes, IcCheckCirc, IcClientes, IcInicio, IcLua, IcMais, IcOrcamentos, IcPedras, IcSol } from './components/Icones';
 import { Auth } from './pages/Auth';
 import { Landing } from './pages/Landing';
+import { pixelPagina } from './lib/pixel';
 import { Inicio } from './pages/Inicio';
 import { Orcamentos } from './pages/Orcamentos';
 import { Editor } from './pages/Editor';
@@ -53,6 +54,15 @@ export function App() {
     if (location.search.includes('code=')) setTimeout(() => history.replaceState(null, '', location.pathname), 1500);
     return () => data.subscription.unsubscribe();
   }, []);
+
+  // Meta Pixel: só nas páginas de divulgação, sem login e com consentimento.
+  useEffect(() => {
+    if (!pronto || sessao || token) return;
+    const marcar = () => pixelPagina(caminho);
+    marcar();
+    window.addEventListener('veio:cookies', marcar);
+    return () => window.removeEventListener('veio:cookies', marcar);
+  }, [pronto, sessao, token, caminho]);
 
   if (!configurado) {
     return (

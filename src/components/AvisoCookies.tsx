@@ -4,12 +4,12 @@ import { irPara } from '../lib/rota';
 const CHAVE = 'veio:cookies';
 export const cookiesRespondido = () => { try { return !!localStorage.getItem(CHAVE); } catch { return true; } };
 
-// O VEIO usa só cookies/armazenamento essenciais (login, tema, preferências). Sem propaganda nem rastreamento.
+// Essenciais (login, tema, preferências) sempre. Marketing (Meta Pixel nas páginas de divulgação) só se a pessoa aceitar.
 export function AvisoCookies() {
   const [aberto, setAberto] = useState(() => !cookiesRespondido());
   if (!aberto) return null;
-  const ok = () => {
-    try { localStorage.setItem(CHAVE, JSON.stringify({ essenciais: true, em: new Date().toISOString() })); } catch { /* ignora */ }
+  const escolher = (marketing: boolean) => {
+    try { localStorage.setItem(CHAVE, JSON.stringify({ essenciais: true, marketing, em: new Date().toISOString() })); } catch { /* ignora */ }
     setAberto(false);
     window.dispatchEvent(new Event('veio:cookies'));
   };
@@ -17,11 +17,12 @@ export function AvisoCookies() {
     <aside className="aviso-cookies" role="region" aria-label="Aviso de cookies">
       <div className="ac-texto">
         <strong>Cookies</strong>
-        <p>Usamos só cookies e armazenamento essenciais: manter você conectado e lembrar suas preferências. Nada de propaganda ou rastreamento.</p>
+        <p>Usamos cookies essenciais para manter você conectado e lembrar suas preferências. Com a sua permissão, também usamos o pixel da Meta nesta página para medir nossos anúncios.</p>
       </div>
       <div className="ac-acoes">
         <a className="btn btn-fantasma" href="/privacidade" onClick={(e) => { e.preventDefault(); irPara('/privacidade'); }}>Saiba mais</a>
-        <button className="btn btn-primario" onClick={ok}>Entendi</button>
+        <button className="btn btn-secundario" onClick={() => escolher(false)}>Só essenciais</button>
+        <button className="btn btn-primario" onClick={() => escolher(true)}>Aceitar</button>
       </div>
     </aside>
   );

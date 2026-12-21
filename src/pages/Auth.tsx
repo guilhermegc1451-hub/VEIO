@@ -2,6 +2,7 @@ import { LinksLegais } from './Legal';
 import { useEffect, useState, type FormEvent, useRef } from 'react';
 import { supabase, mensagemErro } from '../lib/supabase';
 import { irPara } from '../lib/rota';
+import { pixelCadastro } from '../lib/pixel';
 import { RAMOS, type Ramo } from '../lib/ramos';
 import { TURNSTILE_SITEKEY, Turnstile, type TurnstileRef } from '../components/Turnstile';
 import { avaliarSenha, emailValido } from '../lib/formato';
@@ -83,6 +84,7 @@ export function Auth({ recuperacao, aoTrocarSenha, inicial = 'entrar' }: { recup
           options: { data: { empresa: empresa.trim().slice(0, 120), ramo }, emailRedirectTo: location.origin, captchaToken },
         });
         if (error) throw error;
+        pixelCadastro();
         if (!data.session) trocar('confira-email');
       } else if (modo === 'esqueci') {
         const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: location.origin, captchaToken });

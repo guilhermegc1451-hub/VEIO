@@ -1,4 +1,5 @@
 import { PaginaLegal } from './Legal';
+import { reabrirEscolhaCookies } from '../lib/pixel';
 
 const WHATS = 'https://wa.me/5512997079233';
 
@@ -35,13 +36,15 @@ export function Privacidade() {
 
       <section>
         <h2>Cookies e armazenamento no aparelho</h2>
-        <p>Usamos apenas itens essenciais, guardados no seu navegador:</p>
+        <p>Itens essenciais, guardados no seu navegador:</p>
         <ul>
           <li><strong>Sessão de login:</strong> mantém você conectado com segurança.</li>
           <li><strong>Tema:</strong> lembra se você usa o modo claro ou escuro.</li>
           <li><strong>Avisos:</strong> lembra que você já viu o aviso de cookies e controla quantas vezes o aviso de plano aparece.</li>
         </ul>
-        <p>Não usamos cookies de propaganda, de rastreamento nem de análise de terceiros. Na página de pagamento, a Stripe usa os próprios cookies para segurança e prevenção de fraude.</p>
+        <p><strong>Marketing (opcional):</strong> se você clicar em “Aceitar” no aviso de cookies, usamos o pixel da Meta (Facebook e Instagram) apenas nas páginas de divulgação do VEIO (página inicial, entrar e criar conta), para saber quantas visitas e cadastros vieram dos nossos anúncios. Ele nunca roda dentro do sistema nem nos links de orçamento enviados aos seus clientes. Se clicar em “Só essenciais”, o pixel não é carregado. A Meta trata esses dados conforme a política de privacidade dela.</p>
+        <p><button className="link" onClick={reabrirEscolhaCookies}>Mudar minha escolha de cookies</button></p>
+        <p>Na página de pagamento, a Stripe usa os próprios cookies para segurança e prevenção de fraude.</p>
       </section>
 
       <section>
