@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type MouseEvent, type ReactNode } from 'react';
-import type { Session } from '@supabase/supabase-js';
+import type { EmailOtpType, Session } from '@supabase/supabase-js';
 import { configurado, supabase, urlLogo } from './lib/supabase';
 import { irPara, lerTela, tokenPublico, useRota } from './lib/rota';
 import { DadosProvider, iniciais, planoAtivo, useDados } from './lib/dados';
@@ -37,12 +37,28 @@ export function App() {
   const [splashSaindo, setSplashSaindo] = useState(false);
   const [splashFora, setSplashFora] = useState(false);
   const [recuperacao, setRecuperacao] = useState(false);
+  const [avisoLink, setAvisoLink] = useState('');
   useTema();
 
   useEffect(() => {
     const inicio = Date.now();
-    supabase.auth.getSession().then(({ data }) => {
+    // Links dos e-mails (confirmar cadastro / trocar senha) chegam com token_hash.
+    // Funciona mesmo abrindo o link em outro navegador ou no app do Gmail.
+    const params = new URLSearchParams(location.search);
+    const tokenHash = params.get('token_hash');
+    const tipo = params.get('type');
+    const tinhaCodigo = params.has('code');
+    const tiposOk = ['recovery', 'email', 'signup', 'email_change', 'invite', 'magiclink'];
+    const verificar: Promise<void> = tokenHash && tipo && tiposOk.includes(tipo)
+      ? supabase.auth.verifyOtp({ token_hash: tokenHash, type: tipo as EmailOtpType }).then(({ error }) => {
+          history.replaceState(null, '', tipo === 'recovery' ? '/entrar' : '/');
+          if (error) setAvisoLink('Esse link expirou ou já foi usado. Peça um novo.');
+          else if (tipo === 'recovery') setRecuperacao(true);
+        })
+      : Promise.resolve();
+    verificar.then(() => supabase.auth.getSession()).then(({ data }) => {
       setSessao(data.session);
+      if (tinhaCodigo && !data.session) setAvisoLink('Esse link expirou ou foi aberto em outro navegador. Peça um novo.');
       const resto = Math.max(0, 1200 - (Date.now() - inicio));
       setTimeout(() => { setPronto(true); setSplashSaindo(true); setTimeout(() => setSplashFora(true), 450); }, resto);
     });
@@ -82,10 +98,10 @@ export function App() {
     <>
       {pronto && <AvisoCookies />}
       {!splashFora && <Splash saindo={splashSaindo} />}
-      {pronto && (!sessao && !recuperacao && caminho === '/' ? (
+      {pronto && (!sessao && !recuperacao && !avisoLink && caminho === '/' ? (
         <Landing />
       ) : !sessao || recuperacao ? (
-        <Auth key={caminho === '/criar' ? 'criar' : 'entrar'} inicial={caminho === '/criar' ? 'criar' : 'entrar'} recuperacao={recuperacao} aoTrocarSenha={() => setTimeout(() => setRecuperacao(false), 1200)} />
+        <Auth key={caminho === '/criar' ? 'criar' : 'entrar'} inicial={caminho === '/criar' ? 'criar' : 'entrar'} recuperacao={recuperacao} aviso={avisoLink} aoTrocarSenha={() => setTimeout(() => setRecuperacao(false), 1200)} />
       ) : (
         <DadosProvider key={sessao.user.id}><Painel /></DadosProvider>
       ))}

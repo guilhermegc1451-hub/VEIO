@@ -12,7 +12,7 @@ import { Veios } from '../components/Veios';
 
 type Modo = 'entrar' | 'criar' | 'esqueci' | 'nova-senha' | 'confira-email';
 
-export function Auth({ recuperacao, aoTrocarSenha, inicial = 'entrar' }: { recuperacao?: boolean; aoTrocarSenha?: () => void; inicial?: 'entrar' | 'criar' }) {
+export function Auth({ recuperacao, aoTrocarSenha, aviso = '', inicial = 'entrar' }: { recuperacao?: boolean; aoTrocarSenha?: () => void; aviso?: string; inicial?: 'entrar' | 'criar' }) {
   const [modo, setModo] = useState<Modo>(recuperacao ? 'nova-senha' : inicial);
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
@@ -29,7 +29,8 @@ export function Auth({ recuperacao, aoTrocarSenha, inicial = 'entrar' }: { recup
   const [erroRobo, setErroRobo] = useState(false);
   const robo = useRef<TurnstileRef>(null);
   const [erros, setErros] = useState<Record<string, string>>({});
-  const [erroGeral, setErroGeral] = useState('');
+  const [erroGeral, setErroGeral] = useState(aviso);
+  useEffect(() => { if (aviso) setErroGeral(aviso); }, [aviso]);
   const [okMsg, setOkMsg] = useState('');
   const [carregando, setCarregando] = useState(false);
   const [falhas, setFalhas] = useState(0);
