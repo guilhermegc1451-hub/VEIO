@@ -16,7 +16,7 @@ const PLANOS: Plano[] = [
   { id: 'mensal', nome: 'Mensal', preco: `R$ ${PRECO.mensal}`, sufixo: '/mês', resumo: 'Sem limite, pagando mês a mês.', destaque: true,
     itens: ['Orçamentos ilimitados', 'Link de aprovação e PDF com sua logo', 'Clientes, fotos e pagamentos', 'Cartão ou boleto', 'Cancele quando quiser'] },
   { id: 'vitalicio', nome: 'Vitalício', preco: `R$ ${PRECO.vitalicio}`, sufixo: ' uma vez', resumo: `Pague uma vez e use para sempre. Sai pelo preço de ${Math.round(PRECO.vitalicio / PRECO.mensal)} meses.`,
-    itens: ['Tudo do Mensal', 'Sem mensalidade', 'Cartão ou Pix', 'Orçamentos ilimitados para sempre'] },
+    itens: ['Tudo do Mensal', 'Sem mensalidade', 'Cartão, Pix ou boleto', 'Orçamentos ilimitados para sempre'] },
 ];
 
 export function Planos() {

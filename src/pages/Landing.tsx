@@ -260,7 +260,7 @@ export function Landing() {
               <ul>
                 <li><IcOk />Tudo do Mensal</li>
                 <li><IcOk />Sem mensalidade</li>
-                <li><IcOk />Cartão ou Pix</li>
+                <li><IcOk />Cartão, Pix ou boleto</li>
                 <li><IcOk />Sai mais barato que o Mensal a partir do {MES_VITALICIO}º mês</li>
                 <li><IcOk />Orçamentos ilimitados para sempre</li>
               </ul>

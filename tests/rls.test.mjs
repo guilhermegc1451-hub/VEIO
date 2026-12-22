@@ -226,6 +226,11 @@ ok(await stripe('evt_bo2', 'checkout.session.async_payment_succeeded', boleto('p
 ok(Number((await planoB()).dias) >= 37, 'Boleto tem folga na renovação');
 const fimBol = Math.floor(Date.now() / 1000) + 62 * 86400;
 ok(await stripe('evt_bo3', 'invoice.paid', { parent: { subscription_details: { subscription: 'sub_bol' } }, lines: { data: [{ period: { end: fimBol } }] } }) === 'renovado' && Number((await planoB()).dias) >= 68, 'Boleto do mês seguinte renova com folga de 7 dias');
+// Boleto no Vitalício
+await db.query("update empresas set plano = 'gratis', plano_ate = null, stripe_subscription_id = null, stripe_customer_id = null where id = $1", [idB]);
+const boletoV = (st) => ({ mode: 'payment', payment_status: st, client_reference_id: idB, customer: 'cus_bolv', payment_link: 'plink_1UoYcpI8U0H9b25BI0a288MB', currency: 'brl', amount_total: 39700 });
+ok(await stripe('evt_bv1', 'checkout.session.completed', boletoV('unpaid')) === 'aguardando_pagamento' && (await planoB()).plano === 'gratis', 'Boleto do Vitalício não pago não libera');
+ok(await stripe('evt_bv2', 'checkout.session.async_payment_succeeded', boletoV('paid')) === 'vitalicio' && (await planoB()).plano === 'vitalicio' && (await planoB()).plano_ate === null, 'Boleto pago libera o Vitalício');
 await db.query("update empresas set plano = 'mensal', stripe_subscription_id = 'sub_b2' where id = $1", [idB]);
 
 // ===== 010: acompanhamento =====
