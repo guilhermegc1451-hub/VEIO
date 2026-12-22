@@ -22,11 +22,14 @@ export function useRota() {
 
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+export const SECOES_AJUSTES = ['empresa', 'orcamentos', 'cobranca', 'plano', 'aparencia', 'conta'] as const;
+export type SecaoAjustes = (typeof SECOES_AJUSTES)[number];
+
 export type Tela =
   | { nome: 'inicio' } | { nome: 'orcamentos' } | { nome: 'novo'; cliente?: string }
   | { nome: 'ver'; id: string } | { nome: 'editar'; id: string }
   | { nome: 'clientes' } | { nome: 'cliente'; id: string }
-  | { nome: 'catalogo'; aba: 'pedras' | 'servicos' } | { nome: 'ajustes' } | { nome: 'planos' } | { nome: 'sugestoes' } | { nome: 'acompanhamento' };
+  | { nome: 'catalogo'; aba: 'pedras' | 'servicos' } | { nome: 'ajustes'; secao?: SecaoAjustes } | { nome: 'planos' } | { nome: 'sugestoes' } | { nome: 'acompanhamento' };
 
 export function lerTela(caminho: string): Tela {
   const p = caminho.split('/').filter(Boolean);
@@ -40,7 +43,7 @@ export function lerTela(caminho: string): Tela {
   if (p[0] === 'clientes') return { nome: 'clientes' };
   if (p[0] === 'catalogo' || p[0] === 'pedras' || p[0] === 'materiais') return { nome: 'catalogo', aba: 'pedras' };
   if (p[0] === 'servicos') return { nome: 'catalogo', aba: 'servicos' };
-  if (p[0] === 'ajustes') return { nome: 'ajustes' };
+  if (p[0] === 'ajustes') return { nome: 'ajustes', secao: SECOES_AJUSTES.find((s) => s === p[1]) };
   if (p[0] === 'planos') return { nome: 'planos' };
   if (p[0] === 'sugestoes') return { nome: 'sugestoes' };
   if (p[0] === 'acompanhamento') return { nome: 'acompanhamento' };

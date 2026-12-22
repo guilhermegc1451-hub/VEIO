@@ -112,7 +112,7 @@ function Painel() {
     case 'clientes': pagina = <Clientes />; break;
     case 'cliente': pagina = <ClienteDetalhe id={tela.id} />; break;
     case 'catalogo': pagina = <Catalogo aba={tela.aba} />; break;
-    case 'ajustes': pagina = <Ajustes />; break;
+    case 'ajustes': pagina = <Ajustes secao={tela.secao} />; break;
     case 'planos': pagina = <Planos />; break;
     case 'sugestoes': pagina = <Sugestoes />; break;
     case 'acompanhamento': pagina = <Acompanhamento />; break;
@@ -132,7 +132,7 @@ function Painel() {
           </div>
           <BotaoTema />
         </header>
-        <main className="conteudo" key={caminho} data-tela={tela.nome}>
+        <main className="conteudo" key={tela.nome === 'ajustes' ? 'ajustes' : caminho} data-tela={tela.nome}>
           {empresa && sit.tipo === 'gratis' && usoMes >= LIMITE_GRATIS && tela.nome !== 'planos' && (
             <div className="faixa-plano" role="status"><span>Você usou os {LIMITE_GRATIS} orçamentos grátis de {mesAtual()}.</span><button onClick={() => setCartao('limite')}>Assinar agora</button></div>
           )}

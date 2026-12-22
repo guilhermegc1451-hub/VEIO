@@ -60,7 +60,7 @@ export function Privacidade() {
 
       <section>
         <h2>Seus direitos</h2>
-        <p>Você pode confirmar quais dados temos, acessar, corrigir, levar para outro serviço, apagar e revogar consentimentos. A exclusão completa é feita por você mesmo em Ajustes → “Excluir minha conta”. Para os outros pedidos, chame no <a href={WHATS} target="_blank" rel="noopener noreferrer">WhatsApp do VEIO</a>. Você também pode reclamar à ANPD (Autoridade Nacional de Proteção de Dados).</p>
+        <p>Você pode confirmar quais dados temos, acessar, corrigir, levar para outro serviço, apagar e revogar consentimentos. A exclusão completa é feita por você mesmo em Ajustes → Conta e segurança → “Excluir minha conta”. Para os outros pedidos, chame no <a href={WHATS} target="_blank" rel="noopener noreferrer">WhatsApp do VEIO</a>. Você também pode reclamar à ANPD (Autoridade Nacional de Proteção de Dados).</p>
         <p>Guardamos os dados enquanto a conta estiver ativa. Após a exclusão, só mantemos o que a lei obriga (como registros de pagamento e de acesso), pelo prazo legal.</p>
       </section>
     </PaginaLegal>

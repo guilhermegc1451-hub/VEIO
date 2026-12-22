@@ -41,3 +41,6 @@ export const IcCheckCirc = base(<><circle cx="12" cy="12" r="9" /><path d="m8 12
 export const IcCompartilhar = base(<><path d="M12 3v12" /><path d="m7 8 5-5 5 5" /><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" /></>);
 export const IcTelefone = base(<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z" />);
 export const IcImagem = base(<><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="8.5" cy="9.5" r="1.5" /><path d="m21 16-5-5-9 9" /></>);
+export const IcSeta = base(<path d="m9 18 6-6-6-6" />);
+export const IcEmpresa = base(<><path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16" /><path d="M16 9h2a2 2 0 0 1 2 2v10" /><path d="M2 21h20" /><path d="M8 7h4M8 11h4M8 15h4" /></>);
+export const IcCartao = base(<><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 10h18" /></>);

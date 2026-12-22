@@ -1,20 +1,35 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentType, type MouseEvent, type ReactNode, type SVGProps } from 'react';
 import { mensagemErro, supabase, urlLogo } from '../lib/supabase';
 import { avaliarSenha, data, formatarTelefone, soDigitos, telefoneValido } from '../lib/formato';
 import { useDados } from '../lib/dados';
 import { LIMITE_GRATIS, STRIPE, mesAtual, situacao } from '../lib/planos';
-import { irPara } from '../lib/rota';
+import { irPara, type SecaoAjustes } from '../lib/rota';
 import { RAMOS, type Ramo } from '../lib/ramos';
 import { TIPOS_PIX, normalizarChave, validarChave, type TipoPix } from '../lib/pix';
 import { useTema, type Tema } from '../lib/tema';
 import { prepararLogo } from '../lib/imagem';
 import { Botao, Campo, CampoSenha, Folha, useAviso } from '../components/UI';
-import { IcAlerta, IcCadeado, IcEmail, IcImagem, IcLixo, IcSair } from '../components/Icones';
+import { useComputador } from '../components/Lateral';
+import { IcAlerta, IcCadeado, IcCartao, IcDinheiro, IcEmail, IcEmpresa, IcImagem, IcOrcamentos, IcSair, IcSeta, IcSol, IcVoltar } from '../components/Icones';
 import { LinksLegais } from './Legal';
 
 const PLANOS: Record<string, string> = { teste: 'Teste grátis', gratis: 'Grátis', mensal: 'Mensal', vitalicio: 'Vitalício', bloqueado: 'Bloqueado' };
 
-export function Ajustes() {
+const TEMAS: Record<Tema, string> = { claro: 'Claro', escuro: 'Escuro', sistema: 'Automático' };
+const SECOES: Record<SecaoAjustes, { titulo: string; texto: string; Icone: ComponentType<SVGProps<SVGSVGElement>> }> = {
+  empresa: { titulo: 'Sua empresa', texto: 'Aparece no PDF e na página que o cliente abre.', Icone: IcEmpresa },
+  orcamentos: { titulo: 'Padrões do orçamento', texto: 'Já vêm preenchidos em cada orçamento novo. Dá para mudar em cada um.', Icone: IcOrcamentos },
+  cobranca: { titulo: 'Pix e avaliação', texto: 'Usados nas mensagens de cobrança e de pós-venda.', Icone: IcDinheiro },
+  plano: { titulo: 'Plano', texto: 'Sua assinatura do VEIO.', Icone: IcCartao },
+  aparencia: { titulo: 'Aparência', texto: 'Vale só para este aparelho.', Icone: IcSol },
+  conta: { titulo: 'Conta e segurança', texto: 'Seu login, sua senha e seus aparelhos.', Icone: IcCadeado },
+};
+const GRUPOS: SecaoAjustes[][] = [['empresa', 'orcamentos', 'cobranca'], ['plano', 'aparencia', 'conta']];
+/** Se a pessoa chegou na seção pela lista, o voltar desfaz esse passo em vez de empilhar outro. */
+let veioDaLista = false;
+
+export function Ajustes({ secao }: { secao?: SecaoAjustes }) {
+  const duasColunas = useComputador('(min-width: 1100px)');
   const { empresa, recarregar, usoMes, admin, sugestoesNovas } = useDados();
   const avisar = useAviso();
   const { tema, setTema } = useTema();
@@ -31,7 +46,7 @@ export function Ajustes() {
   const [tipoPix, setTipoPix] = useState<TipoPix | ''>(empresa?.tipo_pix ?? '');
   const [chavePix, setChavePix] = useState(empresa?.chave_pix ?? '');
   const [erros, setErros] = useState<Record<string, string>>({});
-  const [salvando, setSalvando] = useState<'' | 'dados' | 'cond' | 'logo' | 'senha'>('');
+  const [salvando, setSalvando] = useState<'' | 'dados' | 'cond' | 'cobranca' | 'logo' | 'senha'>('');
   const [email, setEmail] = useState('');
   const [trocarSenha, setTrocarSenha] = useState(false);
   const [senha, setSenha] = useState('');
@@ -45,7 +60,7 @@ export function Ajustes() {
 
   useEffect(() => { supabase.auth.getUser().then(({ data: d }) => setEmail(d.user?.email ?? '')); }, []);
 
-  async function atualizar(campos: Record<string, unknown>, tipo: 'dados' | 'cond' | 'logo', msg: string) {
+  async function atualizar(campos: Record<string, unknown>, tipo: 'dados' | 'cond' | 'cobranca' | 'logo', msg: string) {
     setSalvando(tipo);
     const { error } = await supabase.from('empresas').update(campos).eq('id', empresa!.id);
     setSalvando('');
@@ -55,22 +70,45 @@ export function Ajustes() {
     return true;
   }
 
+  // O que mudou em cada seção e ainda não foi salvo.
+  const igual = (a: string, b?: string | null) => a.trim() === (b ?? '').trim();
+  const mudou: Partial<Record<SecaoAjustes, boolean>> = {
+    empresa: !igual(nome, empresa?.nome) || soDigitos(tel) !== soDigitos(empresa?.telefone ?? '') || !igual(cidade, empresa?.cidade) || soDigitos(doc) !== (empresa?.documento ?? '') || ramo !== ((empresa?.ramo as Ramo) ?? 'outro'),
+    orcamentos: validade !== String(empresa?.validade_dias ?? 7) || !igual(cond, empresa?.cond_pagamento) || !igual(prazo, empresa?.prazo_entrega) || !igual(garantia, empresa?.garantia),
+    cobranca: tipoPix !== (empresa?.tipo_pix ?? '') || !igual(chavePix, empresa?.chave_pix) || !igual(linkAval, empresa?.link_avaliacao),
+  };
+
   async function salvarDados() {
     const er: Record<string, string> = {};
     if (nome.trim().length < 2) er.nome = 'Digite o nome da empresa.';
     if (!telefoneValido(tel)) er.tel = 'Telefone com DDD.';
     const d = soDigitos(doc);
     if (d && !(d.length === 11 || d.length === 14)) er.doc = 'CPF (11) ou CNPJ (14 números).';
+    setErros(er);
+    if (Object.keys(er).length) return;
+    await atualizar({ nome: nome.trim().slice(0, 120), telefone: soDigitos(tel) || null, cidade: cidade.trim().slice(0, 80) || null, documento: d || null, ramo }, 'dados', 'Dados salvos. Eles aparecem no PDF.');
+  }
+
+  async function salvarPadroes() {
     const v = Number(validade);
+    const er: Record<string, string> = {};
     if (!(v >= 1 && v <= 90)) er.validade = 'De 1 a 90 dias.';
-    const cp = chavePix.trim();
-    if (cp && !tipoPix) er.tipoPix = 'Escolha o tipo da chave.';
-    else if (cp && tipoPix) { const e = validarChave(tipoPix, cp); if (e) er.chavePix = e; }
+    setErros(er);
+    if (Object.keys(er).length) return;
+    if (await atualizar({ validade_dias: v, cond_pagamento: cond.trim().slice(0, 300) || null, prazo_entrega: prazo.trim().slice(0, 120) || null, garantia: garantia.trim().slice(0, 120) || null }, 'cond', 'Padrões salvos. Eles já vêm preenchidos nos próximos orçamentos.')) setValidade(String(v));
+  }
+
+  async function salvarCobranca() {
+    const er: Record<string, string> = {};
+    const cp = tipoPix ? chavePix.trim() : '';
+    if (tipoPix && !cp) er.chavePix = 'Digite a chave ou escolha “Sem Pix”.';
+    else if (tipoPix) { const e = validarChave(tipoPix, cp); if (e) er.chavePix = e; }
     const la = linkAval.trim();
     if (la && !/^https:\/\/[^\s<>"]+$/.test(la)) er.linkAval = 'Cole o link completo, começando com https://';
     setErros(er);
     if (Object.keys(er).length) return;
-    await atualizar({ chave_pix: cp && tipoPix ? normalizarChave(tipoPix, cp) : null, tipo_pix: cp && tipoPix ? tipoPix : null, link_avaliacao: la || null, nome: nome.trim().slice(0, 120), telefone: soDigitos(tel) || null, cidade: cidade.trim().slice(0, 80) || null, documento: d || null, validade_dias: v, ramo }, 'dados', 'Dados salvos. Eles aparecem no PDF.');
+    const chave = tipoPix ? normalizarChave(tipoPix, cp) : null;
+    if (await atualizar({ chave_pix: chave, tipo_pix: tipoPix || null, link_avaliacao: la || null }, 'cobranca', 'Pix e avaliação salvos.')) setChavePix(chave ?? '');
   }
 
   async function enviarLogo(arquivo: File | undefined) {
@@ -140,124 +178,189 @@ export function Ajustes() {
     }
   }
 
-  return (
-    <>
-      <header className="topo entrar"><h1>Ajustes</h1></header>
+  const resumo: Record<SecaoAjustes, string> = {
+    empresa: empresa?.nome ?? '',
+    orcamentos: `Validade de ${empresa?.validade_dias ?? 7} dias`,
+    cobranca: empresa?.chave_pix ? 'Chave Pix cadastrada' : 'Sem chave Pix',
+    plano: PLANOS[sit.tipo] + (sit.tipo === 'teste' && sit.ate ? ` até ${data(sit.ate)}` : ''),
+    aparencia: TEMAS[tema],
+    conta: email,
+  };
+  const atual = secao ?? (duasColunas ? 'empresa' : undefined);
+  const abrir = (s: SecaoAjustes) => (e: MouseEvent) => {
+    if (e.metaKey || e.ctrlKey) return;
+    e.preventDefault();
+    setErros({});
+    veioDaLista = !duasColunas;
+    irPara(`/ajustes/${s}`, duasColunas);
+  };
+  const voltar = () => { if (veioDaLista) { veioDaLista = false; history.back(); } else irPara('/ajustes', true); };
 
-      <section className="cartao entrar pilha" aria-labelledby="t-plano">
-        <div className="secao-cab">
-          <h2 className="rotulo" id="t-plano">Plano</h2>
-          <span className={`selo ${sit.pago ? 's-aprovado' : 's-rascunho'}`}>{PLANOS[sit.tipo]}</span>
+  const lista = (
+    <nav className="aj-lista" aria-label="Seções dos ajustes">
+      {GRUPOS.map((g) => (
+        <div key={g[0]} className="aj-grupo">
+          {g.map((s) => {
+            const { titulo, Icone } = SECOES[s];
+            return (
+              <a key={s} className="aj-item" href={`/ajustes/${s}`} onClick={abrir(s)} aria-current={atual === s ? 'page' : undefined}>
+                <Icone className="aj-ic" />
+                <span className="aj-txt">
+                  <strong>{titulo}</strong>
+                  {mudou[s] ? <span className="aj-pend">Alterações não salvas</span> : <span>{resumo[s]}</span>}
+                </span>
+                <IcSeta className="aj-seta" />
+              </a>
+            );
+          })}
         </div>
-        <p className="sub">
+      ))}
+      {(admin || !duasColunas) && <div className="aj-grupo">
+        {!duasColunas && <button className="aj-item" onClick={() => window.dispatchEvent(new Event('veio:sugestao'))}>
+          <IcEmail className="aj-ic" /><span className="aj-txt"><strong>Enviar sugestão</strong><span>Ideia, problema ou elogio</span></span><IcSeta className="aj-seta" />
+        </button>}
+        {admin && (
+          <button className="aj-item" onClick={() => irPara('/sugestoes')}>
+            <IcEmail className="aj-ic" /><span className="aj-txt"><strong>Sugestões recebidas</strong><span>{sugestoesNovas ? `${sugestoesNovas} ${sugestoesNovas === 1 ? 'nova' : 'novas'}` : 'Nenhuma nova'}</span></span><IcSeta className="aj-seta" />
+          </button>
+        )}
+      </div>}
+    </nav>
+  );
+
+  const salvar = (tipo: 'dados' | 'cond' | 'cobranca', s: SecaoAjustes) => (
+    <div className="aj-salvar">
+      <Botao type="submit" carregando={salvando === tipo} disabled={salvando === tipo || !mudou[s]}>Salvar</Botao>
+      {mudou[s] && <span className="sub">Alterações não salvas</span>}
+    </div>
+  );
+
+  let corpo: ReactNode = null;
+  if (atual === 'empresa') corpo = (
+    <>
+      <div className="logo-linha aj-bloco">
+        <div className="logo-prev">{logo ? <img src={logo} alt="Logo da empresa" /> : <IcImagem width={28} height={28} />}</div>
+        <div className="pilha-p">
+          <p style={{ fontWeight: 600 }}>Logo</p>
+          <p className="sub">JPG ou PNG, até 8 MB.</p>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <Botao className="btn btn-secundario btn-pequeno" carregando={salvando === 'logo'} onClick={() => inputLogo.current?.click()}>{logo ? 'Trocar' : 'Enviar logo'}</Botao>
+            {logo && <button className="btn btn-fantasma btn-pequeno" onClick={removerLogo} disabled={salvando === 'logo'}>Remover</button>}
+          </div>
+        </div>
+        <input ref={inputLogo} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => enviarLogo(e.target.files?.[0])} />
+      </div>
+      <form className="aj-form" onSubmit={(e) => { e.preventDefault(); salvarDados(); }} noValidate>
+        <Campo rotulo="Nome" value={nome} onChange={(e) => setNome(e.target.value)} erro={erros.nome} maxLength={120} autoComplete="organization" />
+        <div className="campo">
+          <label htmlFor="ramo-emp">Ramo</label>
+          <select id="ramo-emp" className="entrada" value={ramo} onChange={(e) => setRamo(e.target.value as Ramo)}>
+            {RAMOS.map((r) => <option key={r.id} value={r.id}>{r.nome}</option>)}
+          </select>
+        </div>
+        <Campo rotulo="WhatsApp ou telefone" type="tel" inputMode="tel" value={tel} onChange={(e) => setTel(e.target.value)} erro={erros.tel} maxLength={20} placeholder="(11) 99999-9999" />
+        <Campo rotulo="Cidade" value={cidade} onChange={(e) => setCidade(e.target.value)} maxLength={80} autoComplete="address-level2" />
+        <Campo rotulo="CNPJ ou CPF (opcional)" inputMode="numeric" value={doc} onChange={(e) => setDoc(e.target.value)} erro={erros.doc} maxLength={18} />
+        {salvar('dados', 'empresa')}
+      </form>
+    </>
+  );
+  else if (atual === 'orcamentos') corpo = (
+    <form className="aj-form" onSubmit={(e) => { e.preventDefault(); salvarPadroes(); }} noValidate>
+      <Campo rotulo="Validade em dias" inputMode="numeric" value={validade} onChange={(e) => setValidade(e.target.value.replace(/\D/g, ''))} erro={erros.validade} maxLength={2} />
+      <div className="campo">
+        <label htmlFor="cond-pad">Forma de pagamento</label>
+        <textarea id="cond-pad" className="entrada" style={{ minHeight: 96 }} value={cond} onChange={(e) => setCond(e.target.value)} maxLength={300} placeholder="Ex.: 50% de entrada e 50% na instalação" />
+      </div>
+      <Campo rotulo="Prazo de entrega" value={prazo} onChange={(e) => setPrazo(e.target.value)} maxLength={120} placeholder="Ex.: 15 dias úteis" />
+      <Campo rotulo="Garantia" value={garantia} onChange={(e) => setGarantia(e.target.value)} maxLength={120} placeholder="Ex.: 1 ano" />
+      {salvar('cond', 'orcamentos')}
+    </form>
+  );
+  else if (atual === 'cobranca') corpo = (
+    <form className="aj-form" onSubmit={(e) => { e.preventDefault(); salvarCobranca(); }} noValidate>
+      <div className="campo">
+        <label htmlFor="tipo-pix">Tipo da chave Pix</label>
+        <select id="tipo-pix" className="entrada" value={tipoPix} onChange={(e) => { const v = e.target.value as TipoPix | ''; setTipoPix(v); if (!v) setChavePix(''); }}>
+          <option value="">Sem Pix</option>
+          {(Object.keys(TIPOS_PIX) as TipoPix[]).map((t) => <option key={t} value={t}>{TIPOS_PIX[t]}</option>)}
+        </select>
+      </div>
+      {tipoPix && <Campo rotulo="Chave Pix" value={chavePix} onChange={(e) => setChavePix(e.target.value)} erro={erros.chavePix} maxLength={77} autoComplete="off" ajuda="Vai na cobrança com o valor que falta, no link depois da aprovação e no PDF." />}
+      <div className="aj-divisa">
+        <Campo rotulo="Link de avaliação do Google (opcional)" type="url" inputMode="url" value={linkAval} onChange={(e) => setLinkAval(e.target.value)} erro={erros.linkAval} maxLength={300} placeholder="https://g.page/r/…/review" ajuda="No Perfil da Empresa no Google, toque em “Pedir avaliações” e copie o link." />
+      </div>
+      {salvar('cobranca', 'cobranca')}
+    </form>
+  );
+  else if (atual === 'plano') corpo = (
+    <div className="aj-form">
+      <div className="pilha-p">
+        <div className="secao-cab"><strong className="aj-destaque">{PLANOS[sit.tipo]}</strong>{sit.pago && <span className="selo s-aprovado">Ativo</span>}</div>
+        <p className="sub aj-corrido">
           {sit.tipo === 'vitalicio' && 'Orçamentos ilimitados para sempre.'}
           {sit.tipo === 'mensal' && (sit.ate ? `Orçamentos ilimitados. Pago até ${data(sit.ate)}.` : 'Orçamentos ilimitados.')}
-          {sit.tipo === 'teste' && `Teste sem limite até ${data(sit.ate!)} (${sit.diasTeste} ${sit.diasTeste === 1 ? 'dia' : 'dias'}). Depois: ${LIMITE_GRATIS} orçamentos por mês no grátis.`}
+          {sit.tipo === 'teste' && `Sem limite até ${data(sit.ate!)} (${sit.diasTeste} ${sit.diasTeste === 1 ? 'dia' : 'dias'}). Depois, ${LIMITE_GRATIS} orçamentos por mês no grátis.`}
           {sit.tipo === 'gratis' && `${Math.min(usoMes, LIMITE_GRATIS)} de ${LIMITE_GRATIS} orçamentos grátis usados em ${mesAtual()}.`}
           {sit.tipo === 'bloqueado' && 'Conta bloqueada. Fale com o suporte do VEIO.'}
         </p>
-        {sit.tipo === 'mensal' && STRIPE.portal
-          ? <a className="btn btn-secundario btn-bloco" href={STRIPE.portal} target="_blank" rel="noopener noreferrer">Gerenciar assinatura</a>
-          : sit.tipo !== 'vitalicio' && <button className="btn btn-primario btn-bloco" onClick={() => irPara('/planos')}>Ver planos</button>}
-      </section>
-
-      <section className="secao entrar-2" aria-labelledby="t-marca">
-        <h2 className="rotulo" id="t-marca">Sua marca</h2>
-        <div className="cartao pilha">
-          <div className="logo-linha">
-            <div className="logo-prev">{logo ? <img src={logo} alt="Logo da empresa" /> : <IcImagem width={28} height={28} />}</div>
-            <div className="pilha-p" style={{ flex: 1 }}>
-              <p style={{ fontWeight: 600 }}>Logo da empresa</p>
-              <p className="sub">Aparece no PDF e na página que o cliente abre. JPG ou PNG.</p>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                <Botao className="btn btn-secundario btn-pequeno" carregando={salvando === 'logo'} onClick={() => inputLogo.current?.click()}>{logo ? 'Trocar logo' : 'Enviar logo'}</Botao>
-                {logo && <button className="btn btn-fantasma btn-pequeno" onClick={removerLogo} disabled={salvando === 'logo'}><IcLixo />Remover</button>}
-              </div>
-            </div>
-          </div>
-          <input ref={inputLogo} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => enviarLogo(e.target.files?.[0])} />
+      </div>
+      {sit.tipo !== 'vitalicio' && (
+        <div className="aj-salvar">
+          {sit.tipo === 'mensal' && STRIPE.portal
+            ? <a className="btn btn-secundario" href={STRIPE.portal} target="_blank" rel="noopener noreferrer">Gerenciar assinatura</a>
+            : <button className="btn btn-primario" onClick={() => irPara('/planos')}>Ver planos</button>}
         </div>
-      </section>
+      )}
+    </div>
+  );
+  else if (atual === 'aparencia') corpo = (
+    <div className="abas" role="radiogroup" aria-label="Aparência" style={{ gridTemplateColumns: '1fr 1fr 1fr' }}>
+      {(['claro', 'escuro', 'sistema'] as Tema[]).map((t) => (
+        <button key={t} role="radio" aria-checked={tema === t} aria-selected={tema === t} onClick={() => setTema(t)}>{TEMAS[t]}</button>
+      ))}
+    </div>
+  );
+  else if (atual === 'conta') corpo = (
+    <div className="aj-conta">
+      <div className="aj-acao"><div><strong>E-mail</strong><span className="sub">{email}</span></div></div>
+      <div className="aj-acao"><div><strong>Senha</strong><span className="sub">8 caracteres ou mais, com letra e número.</span></div><button className="btn btn-secundario btn-pequeno" onClick={() => setTrocarSenha(true)}>Trocar senha</button></div>
+      <div className="aj-acao"><div><strong>Este aparelho</strong><span className="sub">Seus dados continuam salvos.</span></div><button className="btn btn-secundario btn-pequeno" onClick={() => supabase.auth.signOut({ scope: 'local' })}><IcSair />Sair</button></div>
+      <div className="aj-acao"><div><strong>Todos os aparelhos</strong><span className="sub">Use se perdeu o celular ou dividiu a senha.</span></div><button className="btn btn-secundario btn-pequeno" onClick={() => supabase.auth.signOut({ scope: 'global' })}>Sair de todos</button></div>
+      <div className="aj-acao aj-risco"><div><strong>Excluir minha conta</strong><span className="sub">Apaga tudo para sempre.</span></div><button className="btn btn-perigo btn-pequeno" onClick={() => { setConfirmacao(''); setExcluir(true); }}>Excluir</button></div>
+    </div>
+  );
 
-      <section className="secao entrar-2" aria-labelledby="t-emp">
-        <h2 className="rotulo" id="t-emp">Dados da empresa</h2>
-        <form className="cartao pilha" onSubmit={(e) => { e.preventDefault(); salvarDados(); }} noValidate>
-          <Campo rotulo="Nome" value={nome} onChange={(e) => setNome(e.target.value)} erro={erros.nome} maxLength={120} autoComplete="organization" />
-          <div className="campo">
-            <label htmlFor="ramo-emp">Ramo</label>
-            <select id="ramo-emp" className="entrada" value={ramo} onChange={(e) => setRamo(e.target.value as Ramo)}>
-              {RAMOS.map((r) => <option key={r.id} value={r.id}>{r.nome}</option>)}
-            </select>
-          </div>
-          <Campo rotulo="WhatsApp / telefone" type="tel" inputMode="tel" value={tel} onChange={(e) => setTel(e.target.value)} erro={erros.tel} maxLength={20} placeholder="(11) 99999-9999" />
-          <div className="grade-2">
-            <Campo rotulo="Cidade" value={cidade} onChange={(e) => setCidade(e.target.value)} maxLength={80} autoComplete="address-level2" />
-            <Campo rotulo="Validade padrão (dias)" inputMode="numeric" value={validade} onChange={(e) => setValidade(e.target.value.replace(/\D/g, ''))} erro={erros.validade} maxLength={2} />
-          </div>
-          <div className="grade-2">
-            <div className="campo">
-              <label htmlFor="tipo-pix">Tipo da chave Pix</label>
-              <select id="tipo-pix" className="entrada" value={tipoPix} onChange={(e) => setTipoPix(e.target.value as TipoPix)} aria-invalid={erros.tipoPix ? true : undefined}>
-                <option value="">Sem Pix</option>
-                {(Object.keys(TIPOS_PIX) as TipoPix[]).map((t) => <option key={t} value={t}>{TIPOS_PIX[t]}</option>)}
-              </select>
-              {erros.tipoPix && <span className="erro" role="alert">{erros.tipoPix}</span>}
-            </div>
-            <Campo rotulo="Chave Pix" value={chavePix} onChange={(e) => setChavePix(e.target.value)} erro={erros.chavePix} maxLength={77} autoComplete="off" disabled={!tipoPix} />
-          </div>
-          <p className="sub" style={{ marginTop: -6, fontSize: '0.8125rem' }}>A chave vai na cobrança (Pix copia e cola com o valor que falta), no link do cliente depois da aprovação e no PDF.</p>
-          <Campo rotulo="Link de avaliação do Google (opcional)" type="url" inputMode="url" value={linkAval} onChange={(e) => setLinkAval(e.target.value)} erro={erros.linkAval} maxLength={300} placeholder="https://g.page/r/…/review" ajuda="Vai junto na mensagem de pós-venda. No Perfil da Empresa no Google: “Pedir avaliações” → copiar link." />
-          <Campo rotulo="CNPJ ou CPF (opcional)" inputMode="numeric" value={doc} onChange={(e) => setDoc(e.target.value)} erro={erros.doc} maxLength={18} />
-          <Botao type="submit" carregando={salvando === 'dados'} className="btn btn-primario btn-bloco">Salvar dados</Botao>
-        </form>
-      </section>
+  const detalhe = atual && (
+    <section key={atual} className="aj-detalhe" aria-labelledby="t-aj">
+      {duasColunas && <h2 id="t-aj">{SECOES[atual].titulo}</h2>}
+      <p className="sub aj-corrido aj-intro">{SECOES[atual].texto}</p>
+      {corpo}
+    </section>
+  );
 
-      <section className="secao entrar-3" aria-labelledby="t-cond">
-        <h2 className="rotulo" id="t-cond">Condições padrão do orçamento</h2>
-        <form className="cartao pilha" onSubmit={(e) => { e.preventDefault(); atualizar({ cond_pagamento: cond.trim().slice(0, 300) || null, prazo_entrega: prazo.trim().slice(0, 120) || null, garantia: garantia.trim().slice(0, 120) || null }, 'cond', 'Condições salvas. Elas já vêm preenchidas nos próximos orçamentos.'); }} noValidate>
-          <div className="campo">
-            <label htmlFor="cond-pad">Forma de pagamento</label>
-            <textarea id="cond-pad" className="entrada" style={{ minHeight: 72 }} value={cond} onChange={(e) => setCond(e.target.value)} maxLength={300} placeholder="Ex.: 50% de entrada e 50% na instalação" />
-          </div>
-          <div className="grade-2">
-            <Campo rotulo="Prazo de entrega" value={prazo} onChange={(e) => setPrazo(e.target.value)} maxLength={120} placeholder="Ex.: 15 dias úteis" />
-            <Campo rotulo="Garantia" value={garantia} onChange={(e) => setGarantia(e.target.value)} maxLength={120} placeholder="Ex.: 1 ano" />
-          </div>
-          <Botao type="submit" carregando={salvando === 'cond'} className="btn btn-primario btn-bloco">Salvar condições</Botao>
-        </form>
-      </section>
-
-      <section className="secao entrar-3" aria-labelledby="t-tema">
-        <h2 className="rotulo" id="t-tema">Aparência</h2>
-        <div className="abas" role="radiogroup" aria-labelledby="t-tema" style={{ gridTemplateColumns: '1fr 1fr 1fr' }}>
-          {(['claro', 'escuro', 'sistema'] as Tema[]).map((t) => (
-            <button key={t} role="radio" aria-checked={tema === t} aria-selected={tema === t} onClick={() => setTema(t)}>
-              {t === 'claro' ? 'Claro' : t === 'escuro' ? 'Escuro' : 'Automático'}
-            </button>
-          ))}
+  return (
+    <>
+      {duasColunas ? (
+        <>
+          <header className="topo entrar"><h1>Ajustes</h1></header>
+          <div className="aj-grade entrar-2">{lista}<div>{detalhe}<LinksLegais className="links-legais aj-links" /></div></div>
+        </>
+      ) : atual ? (
+        <div className="aj-estreito">
+          <header className="topo"><div className="topo-titulo">
+            <button className="btn-icone" onClick={voltar} aria-label="Voltar para Ajustes"><IcVoltar /></button>
+            <h1 id="t-aj">{SECOES[atual].titulo}</h1>
+          </div></header>
+          {detalhe}
         </div>
-      </section>
-
-      <section className="secao entrar-4" aria-labelledby="t-sug">
-        <h2 className="rotulo" id="t-sug">Ajude a melhorar o VEIO</h2>
-        <div className="cartao pilha">
-          <p className="sub" style={{ fontSize: '0.9375rem' }}>Tem uma ideia, achou um problema ou quer elogiar? Mande para a equipe do VEIO.</p>
-          <button className="btn btn-secundario btn-bloco" onClick={() => window.dispatchEvent(new Event('veio:sugestao'))}><IcEmail />Enviar sugestão</button>
-          {admin && <button className="btn btn-primario btn-bloco" onClick={() => irPara('/sugestoes')}>Sugestões recebidas{sugestoesNovas ? ` (${sugestoesNovas} novas)` : ''}</button>}
+      ) : (
+        <div className="aj-estreito">
+          <header className="topo entrar"><h1>Ajustes</h1></header>
+          <div className="entrar-2">{lista}</div>
+          <LinksLegais />
         </div>
-      </section>
-
-      <section className="secao entrar-4" aria-labelledby="t-conta">
-        <h2 className="rotulo" id="t-conta">Conta e segurança</h2>
-        <div className="cartao pilha">
-          <p className="sub" style={{ fontSize: '0.9375rem' }}>Entrou como <strong style={{ color: 'var(--ink)' }}>{email}</strong></p>
-          <button className="btn btn-secundario btn-bloco" onClick={() => setTrocarSenha(true)}><IcCadeado />Trocar senha</button>
-          <button className="btn btn-secundario btn-bloco" onClick={() => supabase.auth.signOut({ scope: 'local' })}><IcSair />Sair deste aparelho</button>
-          <button className="btn btn-fantasma btn-bloco" onClick={() => supabase.auth.signOut({ scope: 'global' })}>Sair de todos os aparelhos</button>
-          <button className="btn btn-perigo btn-bloco" onClick={() => { setConfirmacao(''); setExcluir(true); }}><IcLixo />Excluir minha conta</button>
-        </div>
-      </section>
-      <LinksLegais />
+      )}
 
       {excluir && (
         <Folha titulo="Excluir minha conta" fechar={() => !excluindo && setExcluir(false)}>

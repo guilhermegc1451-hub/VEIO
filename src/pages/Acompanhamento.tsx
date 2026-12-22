@@ -84,7 +84,7 @@ export function Acompanhamento() {
       </div>
 
       {aba === 'avaliar' && !empresa?.link_avaliacao && (
-        <div className="faixa-plano" role="status"><span>Cadastre o link de avaliação do Google para ele ir junto na mensagem.</span><button onClick={() => irPara('/ajustes')}>Cadastrar</button></div>
+        <div className="faixa-plano" role="status"><span>Cadastre o link de avaliação do Google para ele ir junto na mensagem.</span><button onClick={() => irPara('/ajustes/cobranca')}>Cadastrar</button></div>
       )}
 
       {listas === null ? <div className="lista">{[0, 1, 2].map((i) => <div key={i} className="esqueleto" />)}</div>

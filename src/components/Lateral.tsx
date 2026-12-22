@@ -15,14 +15,14 @@ const LARGURA = '(min-width: 900px)';
 const ir = (href: string) => (e: MouseEvent) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); irPara(href); };
 
 /** O menu lateral só existe no computador; no celular ele nem é montado (não busca dados à toa). */
-export function useComputador() {
-  const [grande, setGrande] = useState(() => matchMedia(LARGURA).matches);
+export function useComputador(largura = LARGURA) {
+  const [grande, setGrande] = useState(() => matchMedia(largura).matches);
   useEffect(() => {
-    const m = matchMedia(LARGURA);
+    const m = matchMedia(largura);
     const mudar = () => setGrande(m.matches);
     m.addEventListener('change', mudar);
     return () => m.removeEventListener('change', mudar);
-  }, []);
+  }, [largura]);
   return grande;
 }
 
