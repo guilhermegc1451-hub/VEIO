@@ -15,25 +15,27 @@ type Sessao = {
   customer_details?: { email?: string | null } | null; customer_email?: string | null;
 };
 
+const NOME: Record<string, string> = { mensal: 'VEIO Mensal', vitalicio: 'VEIO Vitalício' };
+
 export async function avisarCompraMeta(s: Sessao, plano: string): Promise<void> {
   const token = Deno.env.get('META_CAPI_TOKEN') ?? '';
   if (!token || !s.id) return;
   const email = (s.customer_details?.email ?? s.customer_email ?? '').trim().toLowerCase();
-  const corpo = {
-    data: [{
-      event_name: 'Purchase',
-      event_time: s.created ?? Math.floor(Date.now() / 1000),
-      event_id: s.id, // evita contar a mesma venda duas vezes
-      action_source: 'website',
-      event_source_url: `${SITE}/`,
-      user_data: email ? { em: [await sha256(email)] } : {},
-      custom_data: {
-        currency: (s.currency ?? 'brl').toUpperCase(),
-        value: (s.amount_total ?? 0) / 100,
-        content_name: plano === 'vitalicio' ? 'VEIO Vitalício' : 'VEIO Mensal',
-      },
-    }],
+  const base = {
+    event_time: s.created ?? Math.floor(Date.now() / 1000),
+    action_source: 'website',
+    event_source_url: `${SITE}/`,
+    user_data: email ? { em: [await sha256(email)] } : {},
+    custom_data: {
+      currency: (s.currency ?? 'brl').toUpperCase(),
+      value: (s.amount_total ?? 0) / 100,
+      content_name: NOME[plano] ?? plano,
+    },
   };
+  // Toda venda vai como Purchase. O Mensal vai também como Subscribe (assinatura).
+  const data = [{ ...base, event_name: 'Purchase', event_id: s.id }]; // event_id evita contar a mesma venda duas vezes
+  if (plano === 'mensal') data.push({ ...base, event_name: 'Subscribe', event_id: `${s.id}-assinatura` });
+  const corpo = { data };
   try {
     const r = await fetch(`https://graph.facebook.com/v21.0/${PIXEL_ID}/events?access_token=${encodeURIComponent(token)}`, {
       method: 'POST',
