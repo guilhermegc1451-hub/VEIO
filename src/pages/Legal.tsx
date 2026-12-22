@@ -64,7 +64,7 @@ export function Termos() {
       <section>
         <h2>4. Pagamento e cancelamento</h2>
         <ul>
-          <li>Os pagamentos são processados pela Stripe. O VEIO não recebe nem guarda os dados do seu cartão.</li>
+          <li>Os pagamentos são processados pela Stripe. O VEIO não recebe nem guarda os dados do seu cartão. Na fatura do cartão, a cobrança aparece com o nome JAZZBIT.</li>
           <li>O plano Mensal pode ser cancelado a qualquer momento em Ajustes → “Gerenciar assinatura”. O acesso sem limite continua até o fim do período já pago, e depois a conta volta para o plano Grátis, com todos os dados mantidos.</li>
           <li>Reembolsos seguem a <a href="/reembolso">Política de reembolso</a>, incluindo o direito de arrependimento de 7 dias.</li>
         </ul>
