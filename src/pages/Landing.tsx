@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { irPara } from '../lib/rota';
 import { LIMITE_GRATIS, PRECO } from '../lib/planos';
-import { RAMOS } from '../lib/ramos';
+import { aplicarTema } from '../lib/tema';
+import { CalculoRamo } from '../components/CalculoRamo';
 import { LinksLegais, WHATS_VEIO } from './Legal';
-import { IcCheckCirc, IcDinheiro, IcEnviar, IcLink, IcOk, IcPdf, IcClientes, IcPedras } from '../components/Icones';
+import { IcCheckCirc, IcDinheiro, IcEnviar, IcLink, IcOk, IcClientes } from '../components/Icones';
 import { Veios } from '../components/Veios';
 import '../landing.css';
 
@@ -19,9 +20,10 @@ const EXEMPLO = [
 ];
 const TOTAL = EXEMPLO.reduce((s, i) => s + i.valor, 0);
 
+// A partir de qual mensalidade o Vitalício já saiu mais barato (conta feita com os preços reais).
+const MES_VITALICIO = Math.floor(PRECO.vitalicio / PRECO.mensal) + 1;
+
 const RECURSOS = [
-  { Icone: IcPedras, titulo: 'Cálculo por m², metro ou unidade', texto: 'Cadastre seus materiais com o preço. Você digita a medida e o VEIO faz a conta, peça por peça.' },
-  { Icone: IcPdf, titulo: 'PDF com a sua logo', texto: 'Orçamento organizado, com seus dados, condições de pagamento, prazo e garantia.' },
   { Icone: IcLink, titulo: 'Link para o cliente aprovar', texto: 'O cliente abre no celular, vê tudo e aprova assinando com o dedo. Sem imprimir nada.' },
   { Icone: IcDinheiro, titulo: 'Pix no orçamento', texto: 'Coloque sua chave Pix e o cliente já vê o código para pagar depois de aprovar.' },
   { Icone: IcEnviar, titulo: 'Botão “quero negociar”', texto: 'Se o cliente achar caro, ele avisa pelo link em vez de sumir. Você fica sabendo e responde.' },
@@ -38,9 +40,11 @@ const PERGUNTAS = [
 ];
 
 export function Landing() {
-  // Barra fixa no celular: aparece quando o botão do topo sai da tela e some perto do convite final.
+  // Barra fixa no celular: aparece quando o botão do topo sai da tela e some na calculadora e perto do convite final.
   const ctaTopo = useRef<HTMLDivElement>(null);
   const final = useRef<HTMLElement>(null);
+  const conta = useRef<HTMLElement>(null);
+  const [contaVisivel, setContaVisivel] = useState(false);
   const sentinela = useRef<HTMLDivElement>(null);
   const [topoFora, setTopoFora] = useState(false);
   const [finalVisivel, setFinalVisivel] = useState(false);
@@ -50,14 +54,17 @@ export function Landing() {
     const obs = new IntersectionObserver((itens) => {
       for (const i of itens) {
         if (i.target === ctaTopo.current) setTopoFora(!i.isIntersecting && i.boundingClientRect.top < 0);
+        if (i.target === conta.current) setContaVisivel(i.isIntersecting);
         if (i.target === final.current) setFinalVisivel(i.isIntersecting);
         if (i.target === sentinela.current) setRolou(!i.isIntersecting);
       }
     });
-    [ctaTopo.current, final.current, sentinela.current].forEach((el) => el && obs.observe(el));
+    [ctaTopo.current, conta.current, final.current, sentinela.current].forEach((el) => el && obs.observe(el));
     return () => obs.disconnect();
   }, []);
-  const barra = topoFora && !finalVisivel;
+  // Cor da barra do navegador acompanha a capa escura.
+  useEffect(() => { aplicarTema(); return () => aplicarTema(); }, []);
+  const barra = topoFora && !finalVisivel && !contaVisivel;
 
   return (
     <div className="lp">
@@ -68,6 +75,7 @@ export function Landing() {
           <img src="/logo-veio.png" alt="" width={96} height={31} className="lp-logo-rolou logo-escura" />
         </a>
         <nav className="lp-nav" aria-label="Seções">
+          <a href="#conta">Faça a conta</a>
           <a href="#como-funciona">Como funciona</a>
           <a href="#planos">Planos</a>
           <a href="#duvidas">Dúvidas</a>
@@ -87,7 +95,7 @@ export function Landing() {
             <p className="lp-sub">Você mede, o VEIO calcula, gera o PDF com a sua logo e manda um link para o cliente aprovar pelo celular.</p>
             <div className="lp-cta" ref={ctaTopo}>
               <a href="/criar" onClick={ir('/criar')} className="btn lp-btn-claro lp-btn-g">Testar grátis por 14 dias</a>
-              <a href="/entrar" onClick={ir('/entrar')} className="btn lp-btn-vidro lp-btn-g">Já tenho conta</a>
+              <a href="#conta" className="btn lp-btn-vidro lp-btn-g">Fazer uma conta agora</a>
             </div>
             <p className="lp-nota">Sem cartão de crédito. Funciona no celular.</p>
           </div>
@@ -123,7 +131,11 @@ export function Landing() {
         </section>
         </div>
 
-        <section className="lp-sec lp-antes">
+        <section className="lp-sec lp-primeira" ref={conta}>
+          <CalculoRamo aoCriar={() => irPara('/criar')} />
+        </section>
+
+        <section className="lp-sec">
           <h2>Do caderno para o link aprovado</h2>
           <div className="lp-comparar">
             <div>
@@ -204,7 +216,7 @@ export function Landing() {
         </section>
 
         <section className="lp-sec">
-          <h2>O que ele faz por você</h2>
+          <h2>Depois que você manda o orçamento</h2>
           <div className="lp-recursos">
             {RECURSOS.map(({ Icone, titulo, texto }) => (
               <div key={titulo} className="lp-recurso">
@@ -214,14 +226,6 @@ export function Landing() {
               </div>
             ))}
           </div>
-        </section>
-
-        <section className="lp-sec lp-ramos">
-          <h2>Feito para quem vende sob medida</h2>
-          <ul className="lp-ramos-lista">
-            {RAMOS.filter((r) => r.id !== 'outro').map((r) => <li key={r.id}>{r.nome}</li>)}
-          </ul>
-          <p className="lp-ramos-nota">Seu ramo não está na lista? Se o seu preço é por metro ou por unidade, o VEIO serve para você.</p>
         </section>
 
         <section className="lp-sec" id="planos">
@@ -255,12 +259,13 @@ export function Landing() {
               <ul>
                 <li><IcOk />Tudo do Mensal</li>
                 <li><IcOk />Sem mensalidade</li>
+                <li><IcOk />Sai mais barato que o Mensal a partir do {MES_VITALICIO}º mês</li>
                 <li><IcOk />Orçamentos ilimitados para sempre</li>
               </ul>
               <a href="/criar" onClick={ir('/criar')} className="btn btn-secundario btn-bloco">Começar o teste</a>
             </div>
           </div>
-          <p className="lp-ramos-nota">A assinatura é feita dentro do VEIO, em Ajustes → Planos, quando você quiser.</p>
+          <p className="lp-ramos-nota">Você só escolhe o plano depois de testar, dentro do próprio VEIO.</p>
         </section>
 
         <section className="lp-sec" id="duvidas">

@@ -91,3 +91,10 @@ export function descreverMedida(
   if (un === 'ml') return `${n(i.comprimento_cm)} cm${vezes} = ${n(i.area_m2)} m${preco}`;
   return `${n(i.comprimento_cm)} × ${n(i.largura_cm)} cm${vezes} = ${n(i.area_m2)} m²${preco}`;
 }
+
+// Ramo tocado na página de vendas: já vem escolhido no cadastro.
+const CHAVE_RAMO = 'veio:ramo';
+export function guardarRamo(r: Ramo) { try { sessionStorage.setItem(CHAVE_RAMO, r); } catch { /* ignora */ } }
+export function ramoEscolhido(): Ramo | '' {
+  try { return RAMOS.find((r) => r.id === sessionStorage.getItem(CHAVE_RAMO))?.id ?? ''; } catch { return ''; }
+}

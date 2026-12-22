@@ -3,7 +3,7 @@ import { useEffect, useState, type FormEvent, useRef } from 'react';
 import { supabase, mensagemErro } from '../lib/supabase';
 import { irPara } from '../lib/rota';
 import { pixelCadastro } from '../lib/pixel';
-import { RAMOS, type Ramo } from '../lib/ramos';
+import { RAMOS, ramoEscolhido, type Ramo } from '../lib/ramos';
 import { TURNSTILE_SITEKEY, Turnstile, type TurnstileRef } from '../components/Turnstile';
 import { avaliarSenha, emailValido } from '../lib/formato';
 import { Botao, Campo, CampoSenha } from '../components/UI';
@@ -18,7 +18,7 @@ export function Auth({ recuperacao, aoTrocarSenha, aviso = '', inicial = 'entrar
   const [senha, setSenha] = useState('');
   const [senha2, setSenha2] = useState('');
   const [empresa, setEmpresa] = useState('');
-  const [ramo, setRamo] = useState<Ramo | ''>('');
+  const [ramo, setRamo] = useState<Ramo | ''>(ramoEscolhido);
   const [captcha, setCaptcha] = useState<string | null>(null);
   const [carregandoGoogle, setCarregandoGoogle] = useState(false);
   async function entrarGoogle() {
@@ -91,7 +91,7 @@ export function Auth({ recuperacao, aoTrocarSenha, aviso = '', inicial = 'entrar
         const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: location.origin, captchaToken });
         if (error) throw error;
         // Mesma mensagem exista ou não a conta (não revela quais e-mails estão cadastrados).
-        setOkMsg('Se este e-mail tiver conta, enviamos um link para criar uma nova senha. Abra o link neste mesmo celular.');
+        setOkMsg('Se este e-mail tiver conta, enviamos um link para criar uma nova senha.');
       } else if (modo === 'nova-senha') {
         const { error } = await supabase.auth.updateUser({ password: senha });
         if (error) throw error;

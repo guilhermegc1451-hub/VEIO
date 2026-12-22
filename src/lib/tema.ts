@@ -13,7 +13,7 @@ function resolver(t: Tema): 'claro' | 'escuro' {
 export function aplicarTema(t: Tema = ler()) {
   const r = resolver(t);
   document.documentElement.dataset.tema = r;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', r === 'escuro' ? '#121316' : '#f3f2ee');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', document.querySelector('.lp') ? '#1c1d21' : r === 'escuro' ? '#121316' : '#f3f2ee');
 }
 function salvar(t: Tema) {
   try { localStorage.setItem(CHAVE, t); } catch { /* navegação privada */ }
