@@ -48,6 +48,7 @@ export function Acompanhamento() {
     setFeitos((f) => new Set(f).add(`${it.tipo}:${it.orc.id}`));
     const { error } = await supabase.rpc('marcar_acompanhamento', { p_orcamento: it.orc.id, p_tipo: it.tipo });
     if (error) { avisar(mensagemErro(error), true); carregar(); return; }
+    window.dispatchEvent(new Event('veio:acompanhamento'));
     if (aviso) avisar(aviso);
   }
 

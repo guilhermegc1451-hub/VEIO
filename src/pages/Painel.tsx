@@ -14,6 +14,7 @@ import { Catalogo } from './Catalogo';
 import { Ajustes } from './Ajustes';
 import { Planos } from './Planos';
 import { cookiesRespondido } from '../components/AvisoCookies';
+import { Lateral, useComputador, type ItemMenu } from '../components/Lateral';
 import { CartaoAssinar } from '../components/CartaoAssinar';
 import { FolhaSugestao } from '../components/Sugestao';
 import { Sugestoes } from './Sugestoes';
@@ -26,7 +27,7 @@ export default function AreaLogada() {
   return <DadosProvider><Painel /></DadosProvider>;
 }
 
-const MENU = [
+const MENU: ItemMenu[] = [
   { href: '/inicio', rotulo: 'Início', Icone: IcInicio, telas: ['inicio'] },
   { href: '/orcamentos', rotulo: 'Orçamentos', Icone: IcOrcamentos, telas: ['orcamentos', 'novo', 'ver', 'editar'] },
   { href: '/acompanhamento', rotulo: 'Acompanhamento', Icone: IcCheckCirc, telas: ['acompanhamento'], soLateral: true },
@@ -64,6 +65,7 @@ function Painel() {
     window.addEventListener('veio:sugestao', abrir);
     return () => window.removeEventListener('veio:sugestao', abrir);
   }, []);
+  const computador = useComputador();
   const naoPaga = !!empresa && !sit.pago && sit.tipo !== 'bloqueado';
 
   // Card de assinatura: pelo menos 5 vezes por dia para quem não paga.
@@ -120,15 +122,7 @@ function Painel() {
 
   return (
     <div className="app">
-      <nav className="lateral" aria-label="Menu principal">
-        <img src="/logo-veio.png" alt="VEIO" width={104} height={33} className="logo-escura" />
-        <button className="btn btn-primario" onClick={() => irPara('/orcamentos/novo')} disabled={!ativo}><IcMais />Novo orçamento</button>
-        {MENU.map((m) => (
-          <Link key={m.href} href={m.href} aria-current={m.telas.includes(tela.nome) ? 'page' : undefined}><m.Icone />{m.rotulo}</Link>
-        ))}
-        <button className="link link-sugestao" onClick={() => setSugestao(true)}>Enviar sugestão</button>
-        <div className="rodape"><span>{empresa?.nome}</span><BotaoTema /></div>
-      </nav>
+      {computador && <Lateral menu={MENU} telaAtual={tela.nome} aoSugerir={() => setSugestao(true)} />}
 
       <div>
         <header className="barra-topo">
@@ -158,7 +152,7 @@ function Painel() {
       {sugestao && empresa && <FolhaSugestao fechar={fecharSugestao} />}
 
       <nav className="nav-baixo" aria-label="Menu">
-        {MENU.filter((m) => !('soLateral' in m)).map((m) => (
+        {MENU.filter((m) => !m.soLateral).map((m) => (
           <Link key={m.href} href={m.href} aria-current={m.telas.includes(tela.nome) ? 'page' : undefined}><m.Icone />{m.rotulo}</Link>
         ))}
       </nav>
