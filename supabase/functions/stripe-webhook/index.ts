@@ -4,6 +4,7 @@
 // opcional, STRIPE_WEBHOOK_SECRET_TEST (modo de teste: só vale para a empresa do admin).
 // SUPABASE_URL e a chave de serviço já vêm no ambiente da função; nunca vão para o navegador.
 import { assinaturaValida } from './assinatura.ts';
+import { avisarCompraMeta } from './meta.ts';
 
 const EVENTOS = new Set([
   'checkout.session.completed',
@@ -59,5 +60,9 @@ Deno.serve(async (req) => {
     console.error('stripe_processar falhou', r.status, await r.text());
     return resposta(500, { erro: 'falha ao aplicar' }); // a Stripe tenta de novo sozinha
   }
-  return resposta(200, { ok: true, resultado: await r.json() });
+  const resultado = await r.json();
+  // Venda nova do VEIO (não renovação, não teste): conta como "Compra" na campanha
+  if (!teste && evento.type.startsWith('checkout.session') && (resultado === 'mensal' || resultado === 'vitalicio'))
+    await avisarCompraMeta((evento.data?.object ?? {}) as Parameters<typeof avisarCompraMeta>[0], resultado);
+  return resposta(200, { ok: true, resultado });
 });
