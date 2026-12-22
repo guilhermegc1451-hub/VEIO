@@ -16,7 +16,7 @@ await db.exec(`
   grant usage on schema public, auth to anon, authenticated;
   grant execute on function auth.uid() to anon, authenticated;
 `);
-for (const f of ['001_veio_schema.sql', '002_funcoes_privadas.sql', '003_ferramentas.sql', '005_planos.sql', '006_excluir_conta.sql', '007_reembolso.sql', '008_ramos.sql', '009_sugestoes.sql', '010_acompanhamento.sql', '011_negociar.sql', '012_webhook_produtos.sql', '013_assinatura_pix.sql', '014_stripe_teste.sql', '015_negociar_obs.sql'])
+for (const f of ['001_veio_schema.sql', '002_funcoes_privadas.sql', '003_ferramentas.sql', '005_planos.sql', '006_excluir_conta.sql', '007_reembolso.sql', '008_ramos.sql', '009_sugestoes.sql', '010_acompanhamento.sql', '011_negociar.sql', '012_webhook_produtos.sql', '013_assinatura_pix.sql', '014_stripe_teste.sql', '015_negociar_obs.sql', '016_boleto_folga.sql'])
   await db.exec(readFileSync(new URL('../supabase/migrations/' + f, import.meta.url), 'utf8'));
 
 const A = '11111111-1111-1111-1111-111111111111';
@@ -216,6 +216,17 @@ await db.query("update empresas set plano = 'mensal', stripe_subscription_id = '
 ok(await stripe('evt_t6', 'customer.subscription.deleted', { id: 'sub_b2' }, true) === 'sem_empresa', 'Cancelamento de teste não mexe em empresa comum');
 ok(await stripe('evt_t5', 'customer.subscription.deleted', { id: 'sub_t' }, true) === 'cancelado', 'Cancelamento de teste é aplicado no admin');
 ok((await db.query('select plano from empresas where id = $1', [idB])).rows[0].plano === 'mensal' && (await db.query('select plano from empresas where id = $1', [idAdm])).rows[0].plano === 'gratis', 'Cancelamento de teste só mexe na empresa do admin');
+
+// ===== 016: boleto no Mensal =====
+await db.query("update empresas set plano = 'gratis', plano_ate = null, stripe_subscription_id = null, stripe_customer_id = null where id = $1", [idB]);
+const boleto = (st) => ({ mode: 'subscription', payment_status: st, client_reference_id: idB, customer: 'cus_bol', subscription: 'sub_bol', payment_link: 'plink_1UoYcnI8U0H9b25BSydXZ9iv', currency: 'brl', amount_total: 4900 });
+const planoB = async () => (await db.query("select plano, plano_ate, extract(epoch from plano_ate - now()) / 86400 as dias from empresas where id = $1", [idB])).rows[0];
+ok(await stripe('evt_bo1', 'checkout.session.completed', boleto('unpaid')) === 'aguardando_pagamento' && (await planoB()).plano === 'gratis', 'Boleto gerado e não pago não libera o plano');
+ok(await stripe('evt_bo2', 'checkout.session.async_payment_succeeded', boleto('paid')) === 'mensal' && (await planoB()).plano === 'mensal', 'Boleto pago libera o Mensal');
+ok(Number((await planoB()).dias) >= 37, 'Boleto tem folga na renovação');
+const fimBol = Math.floor(Date.now() / 1000) + 62 * 86400;
+ok(await stripe('evt_bo3', 'invoice.paid', { parent: { subscription_details: { subscription: 'sub_bol' } }, lines: { data: [{ period: { end: fimBol } }] } }) === 'renovado' && Number((await planoB()).dias) >= 68, 'Boleto do mês seguinte renova com folga de 7 dias');
+await db.query("update empresas set plano = 'mensal', stripe_subscription_id = 'sub_b2' where id = $1", [idB]);
 
 // ===== 010: acompanhamento =====
 await como(B, () => db.query("select marcar_acompanhamento($1, 'retomar')", [orcU]));

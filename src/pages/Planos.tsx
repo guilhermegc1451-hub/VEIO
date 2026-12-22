@@ -14,9 +14,9 @@ const PLANOS: Plano[] = [
   { id: 'gratis', nome: 'Grátis', preco: 'R$ 0', sufixo: '', resumo: 'Para começar e testar no dia a dia.',
     itens: [`${LIMITE_GRATIS} orçamentos por mês`, 'Todas as ferramentas', 'Seus dados sempre salvos'] },
   { id: 'mensal', nome: 'Mensal', preco: `R$ ${PRECO.mensal}`, sufixo: '/mês', resumo: 'Sem limite, pagando mês a mês.', destaque: true,
-    itens: ['Orçamentos ilimitados', 'Link de aprovação e PDF com sua logo', 'Clientes, fotos e pagamentos', 'Cancele quando quiser'] },
+    itens: ['Orçamentos ilimitados', 'Link de aprovação e PDF com sua logo', 'Clientes, fotos e pagamentos', 'Cartão ou boleto', 'Cancele quando quiser'] },
   { id: 'vitalicio', nome: 'Vitalício', preco: `R$ ${PRECO.vitalicio}`, sufixo: ' uma vez', resumo: `Pague uma vez e use para sempre. Sai pelo preço de ${Math.round(PRECO.vitalicio / PRECO.mensal)} meses.`,
-    itens: ['Tudo do Mensal', 'Sem mensalidade', 'Orçamentos ilimitados para sempre'] },
+    itens: ['Tudo do Mensal', 'Sem mensalidade', 'Cartão ou Pix', 'Orçamentos ilimitados para sempre'] },
 ];
 
 export function Planos() {
@@ -89,7 +89,7 @@ export function Planos() {
         <p className="sub" style={{ marginTop: 16 }}>Ao trocar para o Vitalício, cancele a assinatura mensal em “Gerenciar assinatura” para não ser cobrado de novo.</p>
       )}
       {(STRIPE.mensal || STRIPE.vitalicio) && (
-        <p className="ca-seguro" style={{ marginTop: 18 }}><IcCadeado width={14} height={14} />Pagamento seguro pela Stripe. O plano é liberado assim que a Stripe confirma.</p>
+        <p className="ca-seguro" style={{ marginTop: 18 }}><IcCadeado width={14} height={14} />Pagamento seguro pela Stripe. No cartão e no Pix, o plano libera em instantes. No boleto, libera quando o banco confirma, em até 1 dia útil depois de pagar.</p>
       )}
       {(STRIPE.mensal || STRIPE.vitalicio) && (
         <p style={{ marginTop: 10, textAlign: 'center', fontSize: '0.875rem' }}>Na fatura do cartão, a cobrança aparece com o nome <strong>JAZZBIT</strong>.</p>
