@@ -14,6 +14,12 @@ export function lerNumero(txt: string): number {
   return Number(normal);
 }
 
+/** Valor em reais. "1.500" é mil e quinhentos (ponto de milhar), não 1,50; "1.50" e "1,50" são um e cinquenta. */
+export function lerDinheiro(txt: string): number {
+  const t = txt.trim().replace(/\s/g, '').replace(/^R\$/i, '');
+  return /^[1-9]\d{0,2}(\.\d{3})+$/.test(t) ? Number(t.replace(/\./g, '')) : lerNumero(t);
+}
+
 /** Mantém só dígitos do telefone; aceita 10 a 13 dígitos (com ou sem 55). */
 export const soDigitos = (t: string) => t.replace(/\D/g, '');
 export function telefoneValido(t: string) {

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { supabase, mensagemErro, type Servico, type Unidade } from '../lib/supabase';
-import { lerNumero, moeda, UNIDADE, UNIDADE_CURTA } from '../lib/formato';
+import { lerDinheiro, moeda, UNIDADE, UNIDADE_CURTA } from '../lib/formato';
 import { useDados } from '../lib/dados';
 import { AbasCatalogo } from './Catalogo';
 import { Botao, Campo, Folha, Vazio, useAviso } from '../components/UI';
@@ -24,7 +24,7 @@ export function Servicos() {
   }
 
   async function salvar() {
-    const v = lerNumero(preco);
+    const v = lerDinheiro(preco);
     const er: Record<string, string> = {};
     if (!nome.trim()) er.nome = 'Digite o nome do serviço.';
     if (isNaN(v) || v < 0 || v > 1000000) er.preco = 'Digite o preço. Ex.: 80,00';

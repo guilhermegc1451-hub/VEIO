@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { supabase, mensagemErro, type Pedra } from '../lib/supabase';
-import { lerNumero, moeda, TIPOS_PEDRA } from '../lib/formato';
+import { lerDinheiro, moeda, TIPOS_PEDRA } from '../lib/formato';
 import { UNIDADES, g, unidadeCurta, vocab, type UnidadeMaterial } from '../lib/ramos';
 import { useDados } from '../lib/dados';
 import { AbasCatalogo } from './Catalogo';
@@ -22,11 +22,11 @@ export function Pedras() {
 
   function abrir(p?: Pedra) {
     setEditando(p ?? {});
-    setNome(p?.nome ?? ''); setTipo(p ? (TIPOS_PEDRA[p.tipo] ?? p.tipo) : ''); setUnidade(p?.unidade ?? 'm2'); setPreco(p ? String(p.preco_m2).replace('.', ',') : ''); setErros({});
+    setNome(p?.nome ?? ''); setTipo(p ? (TIPOS_PEDRA[p.tipo] ?? p.tipo) : ''); setUnidade(p?.unidade ?? vc.unidade ?? 'm2'); setPreco(p ? String(p.preco_m2).replace('.', ',') : ''); setErros({});
   }
 
   async function salvar() {
-    const v = lerNumero(preco);
+    const v = lerDinheiro(preco);
     const er: Record<string, string> = {};
     if (!nome.trim()) er.nome = `Digite o nome ${g(vc, 'do', 'da')} ${mat}.`;
     if (isNaN(v) || v < 0 || v > 1000000) er.preco = `Digite o ${UNIDADES[unidade].preco.toLowerCase()}. Ex.: 450,00`;

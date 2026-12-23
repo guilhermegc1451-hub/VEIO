@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase, mensagemErro, type Cliente, type Item, type Orcamento } from '../lib/supabase';
-import { formatarTelefone, lerNumero, moeda, numero, soDigitos, telefoneValido, UNIDADE_CURTA } from '../lib/formato';
+import { formatarTelefone, lerDinheiro, lerNumero, moeda, numero, soDigitos, telefoneValido, UNIDADE_CURTA } from '../lib/formato';
 import { irPara } from '../lib/rota';
 import { planoAtivo, useDados } from '../lib/dados';
 import { LIMITE_GRATIS, podeCriar } from '../lib/planos';
@@ -114,7 +114,7 @@ export function Editor({ id, clienteId }: { id?: string; clienteId?: string }) {
       return { valor: sv && q > 0 ? Math.round(q * sv.preco * 100) / 100 : 0 };
     });
     const sub = [...linhasP, ...linhasS].reduce((t, x) => t + x.valor, 0);
-    const d = Math.min(Math.max(lerNumero(desconto) || 0, 0), sub);
+    const d = Math.min(Math.max(lerDinheiro(desconto) || 0, 0), sub);
     return { linhasP, linhasS, sub, total: sub - d };
   }, [pecas, servs, desconto, pedras, servicos, un]);
 
@@ -153,7 +153,7 @@ export function Editor({ id, clienteId }: { id?: string; clienteId?: string }) {
       if (!(lerNumero(s.qtd) > 0)) er[`s${s.k}qtd`] = 'Qtd. inválida.';
     });
     if (pecas.length + servs.length === 0) er.geral = 'Adicione pelo menos uma peça ou serviço.';
-    const d = desconto ? lerNumero(desconto) : 0;
+    const d = desconto ? lerDinheiro(desconto) : 0;
     if (isNaN(d) || d < 0) er.desconto = 'Valor inválido.';
     const v = Number(validade);
     if (!(v >= 1 && v <= 90)) er.validade = 'De 1 a 90 dias.';
@@ -289,8 +289,8 @@ export function Editor({ id, clienteId }: { id?: string; clienteId?: string }) {
               return (
                 <>
                 <div className={tipo === 'm2' ? 'grade-3' : tipo === 'ml' ? 'grade-2' : 'grade-1'} onFocus={() => { clearTimeout(relogio.current); setMedindo(p.k); }} onBlur={() => { clearTimeout(relogio.current); relogio.current = setTimeout(() => setMedindo(null), 250); }}>
-                  {tipo !== 'un' && <Campo rotulo={`Compr. (${un})`} inputMode="decimal" value={p.comp} onChange={(e) => mudarPeca(p.k, 'comp', e.target.value)} erro={erros[`p${p.k}comp`]} placeholder={un === 'm' ? '2,00' : '200'} maxLength={8} />}
-                  {tipo === 'm2' && <Campo rotulo={`Larg. (${un})`} inputMode="decimal" value={p.larg} onChange={(e) => mudarPeca(p.k, 'larg', e.target.value)} erro={erros[`p${p.k}larg`]} placeholder={un === 'm' ? '0,60' : '60'} maxLength={8} />}
+                  {tipo !== 'un' && <Campo rotulo={`${vc.altura && tipo === 'm2' ? 'Larg.' : 'Compr.'} (${un})`} inputMode="decimal" value={p.comp} onChange={(e) => mudarPeca(p.k, 'comp', e.target.value)} erro={erros[`p${p.k}comp`]} placeholder={un === 'm' ? '2,00' : '200'} maxLength={8} />}
+                  {tipo === 'm2' && <Campo rotulo={`${vc.altura ? 'Alt.' : 'Larg.'} (${un})`} inputMode="decimal" value={p.larg} onChange={(e) => mudarPeca(p.k, 'larg', e.target.value)} erro={erros[`p${p.k}larg`]} placeholder={vc.altura ? (un === 'm' ? '1,90' : '190') : un === 'm' ? '0,60' : '60'} maxLength={8} />}
                   <Campo rotulo={tipo === 'un' ? 'Quantidade' : 'Qtd.'} inputMode="decimal" value={p.qtd} onChange={(e) => mudarPeca(p.k, 'qtd', e.target.value)} erro={erros[`p${p.k}qtd`]} maxLength={6} />
                 </div>
                 {duv.length > 0 && medindo !== p.k && (() => {

@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from 'react';
-import { lerNumero } from '../lib/formato';
+import { lerDinheiro, lerNumero } from '../lib/formato';
 import { RAMOS, guardarRamo, medidaPeca, vocab, type Ramo } from '../lib/ramos';
 
 const n2 = (v: number) => v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -27,7 +27,7 @@ export function CalculoRamo({ aoCriar }: { aoCriar: () => void }) {
   }
   const medida = (set: (v: string) => void) => (v: string) => { mexeuMedida.current = true; set(v); };
 
-  const c = lerNumero(comp), l = lerNumero(larg), p = lerNumero(preco);
+  const c = lerNumero(comp), l = lerNumero(larg), p = lerDinheiro(preco);
   const ok = c > 0 && l > 0 && p > 0 && c <= 10000 && l <= 10000 && p <= 1_000_000;
   const area = ok ? medidaPeca('m2', c, l, 1) : 0;
   const total = ok ? Math.round(area * p * 100) / 100 : 0;

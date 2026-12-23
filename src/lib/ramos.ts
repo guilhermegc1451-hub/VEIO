@@ -14,8 +14,8 @@ export const RAMOS: { id: Ramo; nome: string }[] = [
 ];
 
 export const UNIDADES: Record<UnidadeMaterial, { curto: string; nome: string; preco: string }> = {
-  m2: { curto: 'm²', nome: 'Metro quadrado (m²)', preco: 'Preço do m²' },
-  ml: { curto: 'm', nome: 'Metro linear (m)', preco: 'Preço do metro' },
+  m2: { curto: 'm²', nome: 'm²', preco: 'Preço do m²' },
+  ml: { curto: 'm', nome: 'Metro', preco: 'Preço do metro' },
   un: { curto: 'un', nome: 'Unidade', preco: 'Preço da unidade' },
 };
 
@@ -27,24 +27,26 @@ interface Vocab {
   tipos: string[];           // sugestões de tipo
   pecas: string[];           // peças comuns (o editor acrescenta "Outra peça")
   exServicos: string;        // exemplos de serviços
+  unidade?: UnidadeMaterial; // como o ramo costuma vender (padrão: m²)
+  altura?: boolean;          // mede largura × altura (vidro, cortina) em vez de comprimento × largura
 }
 
 const V: Record<Ramo, Vocab> = {
   marmoraria: { fem: true, material: 'Pedra', materiais: 'Pedras', exMaterial: 'Granito São Gabriel', tipos: ['Granito', 'Mármore', 'Quartzo', 'Porcelanato'],
     pecas: ['Bancada', 'Pia', 'Lavatório', 'Soleira', 'Peitoril', 'Degrau', 'Espelho', 'Rodapé', 'Nicho', 'Tampo'], exServicos: 'saia, rodobanca, furo de cuba' },
-  vidracaria: { material: 'Vidro', materiais: 'Vidros', exMaterial: 'Temperado 8 mm incolor', tipos: ['Temperado', 'Comum', 'Laminado', 'Espelho', 'Alumínio'],
+  vidracaria: { altura: true, material: 'Vidro', materiais: 'Vidros', exMaterial: 'Temperado 8 mm incolor', tipos: ['Temperado', 'Comum', 'Laminado', 'Espelho', 'Alumínio'],
     pecas: ['Box', 'Janela', 'Porta', 'Espelho', 'Guarda-corpo', 'Fechamento de sacada', 'Divisória', 'Tampo'], exServicos: 'instalação, kit de ferragens, puxador' },
-  marcenaria: { material: 'Material', materiais: 'Materiais', exMaterial: 'MDF branco 18 mm', tipos: ['MDF', 'MDP', 'Madeira maciça', 'Ferragem', 'Vidro'],
+  marcenaria: { unidade: 'un', material: 'Material', materiais: 'Materiais', exMaterial: 'MDF branco 18 mm', tipos: ['MDF', 'MDP', 'Madeira maciça', 'Ferragem', 'Vidro'],
     pecas: ['Armário', 'Guarda-roupa', 'Painel de TV', 'Balcão', 'Cozinha planejada', 'Prateleira', 'Gaveteiro', 'Porta'], exServicos: 'montagem, frete, puxadores' },
-  serralheria: { material: 'Material', materiais: 'Materiais', exMaterial: 'Portão de alumínio', tipos: ['Alumínio', 'Ferro', 'Inox', 'Aço galvanizado'],
+  serralheria: { unidade: 'un', material: 'Material', materiais: 'Materiais', exMaterial: 'Portão de alumínio', tipos: ['Alumínio', 'Ferro', 'Inox', 'Aço galvanizado'],
     pecas: ['Portão', 'Grade', 'Corrimão', 'Guarda-corpo', 'Escada', 'Cobertura', 'Estrutura'], exServicos: 'pintura, motor de portão, instalação' },
   gesso: { material: 'Material', materiais: 'Materiais', exMaterial: 'Forro de gesso liso', tipos: ['Gesso', 'Drywall', 'Sanca', 'Moldura'],
     pecas: ['Forro', 'Parede', 'Sanca', 'Moldura', 'Nicho', 'Rebaixamento'], exServicos: 'pintura, iluminação embutida, retirada de entulho' },
   pisos: { material: 'Revestimento', materiais: 'Revestimentos', exMaterial: 'Porcelanato 60x60', tipos: ['Porcelanato', 'Cerâmica', 'Vinílico', 'Laminado', 'Rodapé'],
     pecas: ['Piso', 'Parede', 'Rodapé', 'Escada', 'Bancada', 'Área externa'], exServicos: 'assentamento, rejunte, retirada do piso antigo' },
-  cortinas: { material: 'Modelo', materiais: 'Modelos', exMaterial: 'Persiana rolô blackout', tipos: ['Persiana', 'Cortina', 'Toldo', 'Tela mosquiteira'],
+  cortinas: { altura: true, material: 'Modelo', materiais: 'Modelos', exMaterial: 'Persiana rolô blackout', tipos: ['Persiana', 'Cortina', 'Toldo', 'Tela mosquiteira'],
     pecas: ['Janela', 'Porta', 'Sacada', 'Varanda', 'Fachada'], exServicos: 'instalação, trilho, motorização' },
-  outro: { material: 'Material', materiais: 'Materiais', exMaterial: 'Nome do material', tipos: [],
+  outro: { material: 'Material', materiais: 'Materiais', exMaterial: 'Placa de acrílico 3 mm', tipos: [],
     pecas: ['Item'], exServicos: 'instalação, frete, mão de obra' },
 };
 

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CAMPOS_ORC, MOTIVOS_NEGOCIAR, linkPublico, mensagemErro, supabase, urlLogo, type Item, type Orcamento, type Pagamento, type Status } from '../lib/supabase';
-import { data, formatarTelefone, lerNumero, linkWhatsApp, moeda, numero, STATUS, UNIDADE_CURTA } from '../lib/formato';
+import { data, formatarTelefone, lerDinheiro, linkWhatsApp, moeda, numero, STATUS, UNIDADE_CURTA } from '../lib/formato';
 import { irPara } from '../lib/rota';
 import { planoAtivo, useDados } from '../lib/dados';
 import { compartilharOuBaixar, gerarPdf } from '../lib/pdf';
@@ -319,7 +319,7 @@ function FolhaPagamento({ orc, falta, fechar, salvo }: { orc: Orcamento; falta: 
   const [erro, setErro] = useState('');
   const [salvando, setSalvando] = useState(false);
   async function salvar() {
-    const v = lerNumero(valor);
+    const v = lerDinheiro(valor);
     if (!(v > 0 && v <= 10000000)) { setErro('Digite o valor recebido.'); return; }
     setSalvando(true);
     const { error } = await supabase.from('pagamentos').insert({ empresa_id: orc.empresa_id, orcamento_id: orc.id, valor: v, forma, pago_em: dia, observacao: obs.trim().slice(0, 200) || null });
