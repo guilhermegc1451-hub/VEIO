@@ -67,3 +67,6 @@ export function avaliarSenha(s: string) {
 }
 
 export const emailValido = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e.trim()) && e.length <= 254;
+
+/** Texto para busca: sem acento e em minúsculas ("João" acha com "joao"). */
+export const semAcento = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { supabase, mensagemErro, type Cliente, type Item, type Orcamento } from '../lib/supabase';
+import { buscarTudo, supabase, mensagemErro, type Cliente, type Item, type Orcamento } from '../lib/supabase';
 import { formatarTelefone, lerDinheiro, lerNumero, moeda, numero, soDigitos, telefoneValido, UNIDADE_CURTA } from '../lib/formato';
 import { irPara } from '../lib/rota';
 import { planoAtivo, useDados } from '../lib/dados';
@@ -52,9 +52,9 @@ export function Editor({ id, clienteId }: { id?: string; clienteId?: string }) {
 
   // Clientes já cadastrados (para escolher rápido).
   useEffect(() => {
-    supabase.from('clientes').select('id, empresa_id, nome, telefone, criado_em').order('nome').limit(2000)
+    buscarTudo<Cliente>((de, ate) => supabase.from('clientes').select('id, empresa_id, nome, telefone, criado_em').order('nome').order('id').range(de, ate))
       .then(({ data: d }) => {
-        const lista = (d ?? []) as Cliente[];
+        const lista = d;
         setClientes(lista);
         if (clienteId && !id) {
           const c = lista.find((x) => x.id === clienteId);

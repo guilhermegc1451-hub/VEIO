@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CAMPOS_ORC, mensagemErro, supabase, type Orcamento } from '../lib/supabase';
+import { buscarTudo, CAMPOS_ORC, mensagemErro, supabase, type Orcamento } from '../lib/supabase';
 import { formatarTelefone, linkWhatsApp, moeda } from '../lib/formato';
 import { irPara } from '../lib/rota';
 import { iniciais, useDados } from '../lib/dados';
@@ -20,13 +20,13 @@ export function useAcompanhamento() {
   const [pagoPor, setPagoPor] = useState(new Map<string, number>());
   const carregar = useCallback(async () => {
     const [o, p] = await Promise.all([
-      supabase.from('orcamentos').select(CAMPOS_ORC).order('criado_em', { ascending: false }).limit(500),
-      supabase.from('pagamentos').select('orcamento_id, valor').limit(3000),
+      buscarTudo<Orcamento>((de, ate) => supabase.from('orcamentos').select(CAMPOS_ORC).order('criado_em', { ascending: false }).order('id').range(de, ate)),
+      buscarTudo<{ orcamento_id: string; valor: number }>((de, ate) => supabase.from('pagamentos').select('orcamento_id, valor').order('id').range(de, ate)),
     ]);
     const m = new Map<string, number>();
-    ((p.data ?? []) as { orcamento_id: string; valor: number }[]).forEach((x) => m.set(x.orcamento_id, (m.get(x.orcamento_id) ?? 0) + Number(x.valor)));
+    p.data.forEach((x) => m.set(x.orcamento_id, (m.get(x.orcamento_id) ?? 0) + Number(x.valor)));
     setPagoPor(m);
-    setOrcs((o.data ?? []) as Orcamento[]);
+    setOrcs(o.data);
   }, []);
   useEffect(() => { carregar(); }, [carregar]);
   const listas = useMemo(() => (orcs ? listarAcompanhamento(orcs, pagoPor) : null), [orcs, pagoPor]);

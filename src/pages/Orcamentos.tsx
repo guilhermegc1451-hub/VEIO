@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CAMPOS_ORC, supabase, type Orcamento, type Status } from '../lib/supabase';
-import { moeda, STATUS } from '../lib/formato';
+import { buscarTudo, CAMPOS_ORC, supabase, type Orcamento, type Status } from '../lib/supabase';
+import { moeda, semAcento, soDigitos, STATUS } from '../lib/formato';
 import { irPara } from '../lib/rota';
 import { planoAtivo, useDados } from '../lib/dados';
 import { Vazio } from '../components/UI';
@@ -8,6 +8,7 @@ import { LinhaOrcamento } from '../components/LinhaOrcamento';
 import { IcBusca, IcMais, IcOrcamentos } from '../components/Icones';
 
 const FILTROS: (Status | 'todos')[] = ['todos', 'rascunho', 'enviado', 'aprovado', 'producao', 'instalado', 'recusado'];
+const POR_VEZ = 50;
 
 export function Orcamentos() {
   const { empresa } = useDados();
@@ -15,18 +16,23 @@ export function Orcamentos() {
   const [erro, setErro] = useState(false);
   const [busca, setBusca] = useState('');
   const [filtro, setFiltro] = useState<Status | 'todos'>('todos');
+  const [mostrar, setMostrar] = useState(POR_VEZ);
 
   useEffect(() => {
-    supabase.from('orcamentos').select(CAMPOS_ORC).order('criado_em', { ascending: false }).limit(500)
-      .then(({ data: d, error }) => { if (error) setErro(true); setLista((d ?? []) as Orcamento[]); });
+    buscarTudo<Orcamento>((de, ate) => supabase.from('orcamentos').select(CAMPOS_ORC).order('criado_em', { ascending: false }).order('id').range(de, ate))
+      .then(({ data: d, error }) => { if (error) setErro(true); setLista(d); });
   }, []);
 
   const filtrada = useMemo(() => {
-    const b = busca.trim().toLowerCase();
+    const b = semAcento(busca.trim());
+    const d = soDigitos(b);
     return (lista ?? []).filter((o) =>
       (filtro === 'todos' || o.status === filtro) &&
-      (!b || o.cliente_nome.toLowerCase().includes(b) || String(o.numero) === b.replace('#', '')));
+      (!b || semAcento(o.cliente_nome).includes(b) || String(o.numero) === b.replace('#', '') || (d.length >= 4 && (o.cliente_telefone ?? '').includes(d))));
   }, [lista, busca, filtro]);
+
+  // Mostra aos poucos para o celular não travar; a busca olha todos.
+  useEffect(() => { setMostrar(POR_VEZ); }, [busca, filtro]);
 
   const contagem = (f: Status | 'todos') => (lista ?? []).filter((o) => f === 'todos' || o.status === f).length;
 
@@ -58,9 +64,12 @@ export function Orcamentos() {
               ))}
             </div>
             <div className="lista entrar-3">
-              {filtrada.map((o) => <LinhaOrcamento key={o.id} o={o} />)}
+              {filtrada.slice(0, mostrar).map((o) => <LinhaOrcamento key={o.id} o={o} />)}
               {filtrada.length === 0 && <p className="sub" style={{ textAlign: 'center', padding: 24 }}>Nenhum orçamento encontrado.</p>}
             </div>
+            {filtrada.length > mostrar && (
+              <button className="btn btn-secundario btn-bloco" style={{ marginTop: 12 }} onClick={() => setMostrar((n) => n + POR_VEZ)}>Carregar mais ({filtrada.length - mostrar})</button>
+            )}
           </>
         )}
     </>

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CAMPOS_ORC, mensagemErro, supabase, type Cliente, type Orcamento } from '../lib/supabase';
-import { formatarTelefone, linkWhatsApp, moeda, soDigitos, telefoneValido } from '../lib/formato';
+import { buscarTudo, CAMPOS_ORC, mensagemErro, supabase, type Cliente, type Orcamento } from '../lib/supabase';
+import { formatarTelefone, linkWhatsApp, moeda, semAcento, soDigitos, telefoneValido } from '../lib/formato';
 import { irPara } from '../lib/rota';
 import { iniciais, planoAtivo, useDados } from '../lib/dados';
 import { Botao, Campo, Folha, Vazio, useAviso } from '../components/UI';
@@ -8,17 +8,21 @@ import { LinhaOrcamento } from '../components/LinhaOrcamento';
 import { IcBusca, IcClientes, IcEditar, IcEnviar, IcMais, IcVoltar } from '../components/Icones';
 
 const APROVADOS = ['aprovado', 'producao', 'instalado'];
+type ResumoOrc = Pick<Orcamento, 'cliente_id' | 'total' | 'status' | 'criado_em'>;
+const POR_VEZ = 100;
 
 export function Clientes() {
   const [clientes, setClientes] = useState<Cliente[] | null>(null);
-  const [orcs, setOrcs] = useState<Pick<Orcamento, 'cliente_id' | 'total' | 'status' | 'criado_em'>[]>([]);
+  const [orcs, setOrcs] = useState<ResumoOrc[]>([]);
   const [busca, setBusca] = useState('');
+  const [mostrar, setMostrar] = useState(POR_VEZ);
+  useEffect(() => { setMostrar(POR_VEZ); }, [busca]);
 
   useEffect(() => {
     Promise.all([
-      supabase.from('clientes').select('id, empresa_id, nome, telefone, criado_em').order('nome').limit(2000),
-      supabase.from('orcamentos').select('cliente_id, total, status, criado_em').limit(3000),
-    ]).then(([c, o]) => { setClientes((c.data ?? []) as Cliente[]); setOrcs((o.data ?? []) as typeof orcs); });
+      buscarTudo<Cliente>((de, ate) => supabase.from('clientes').select('id, empresa_id, nome, telefone, criado_em').order('nome').order('id').range(de, ate)),
+      buscarTudo<ResumoOrc>((de, ate) => supabase.from('orcamentos').select('cliente_id, total, status, criado_em').order('id').range(de, ate)),
+    ]).then(([c, o]) => { setClientes(c.data); setOrcs(o.data); });
   }, []);
 
   const resumo = useMemo(() => {
@@ -34,9 +38,9 @@ export function Clientes() {
   }, [orcs]);
 
   const lista = useMemo(() => {
-    const b = busca.trim().toLowerCase();
+    const b = semAcento(busca.trim());
     const d = soDigitos(b);
-    return (clientes ?? []).filter((c) => !b || c.nome.toLowerCase().includes(b) || (d && (c.telefone ?? '').includes(d)));
+    return (clientes ?? []).filter((c) => !b || semAcento(c.nome).includes(b) || (d && (c.telefone ?? '').includes(d)));
   }, [clientes, busca]);
 
   return (
@@ -55,7 +59,7 @@ export function Clientes() {
               <input id="busca-cli" className="entrada" type="search" placeholder="Buscar por nome ou telefone" value={busca} onChange={(e) => setBusca(e.target.value)} maxLength={80} />
             </div>
             <div className="lista entrar-3">
-              {lista.map((c) => {
+              {lista.slice(0, mostrar).map((c) => {
                 const r = resumo.get(c.id);
                 return (
                   <button key={c.id} className="linha" onClick={() => irPara(`/clientes/${c.id}`)}>
@@ -69,6 +73,9 @@ export function Clientes() {
               })}
               {lista.length === 0 && <p className="sub" style={{ textAlign: 'center', padding: 24 }}>Nenhum cliente encontrado.</p>}
             </div>
+            {lista.length > mostrar && (
+              <button className="btn btn-secundario btn-bloco" style={{ marginTop: 12 }} onClick={() => setMostrar((n) => n + POR_VEZ)}>Carregar mais ({lista.length - mostrar})</button>
+            )}
           </>
         )}
     </>

@@ -54,6 +54,19 @@ export interface Pagamento { id: string; orcamento_id: string; valor: number; fo
 export const CAMPOS_ORC =
   'id, empresa_id, numero, cliente_id, cliente_nome, cliente_telefone, status, observacoes, desconto, subtotal, total, validade_dias, criado_em, atualizado_em, cond_pagamento, prazo_entrega, garantia, token_publico, visto_em, aprovado_em, aprovado_por, lembrete_em, cobranca_em, avaliacao_em, negociar_em, negociar_motivo, negociar_obs';
 
+/** Busca todas as linhas, de 1000 em 1000 (o banco devolve no máximo 1000 por vez). A consulta precisa ter ordem fixa. */
+export async function buscarTudo<T>(pagina: (de: number, ate: number) => PromiseLike<{ data: unknown; error: unknown }>): Promise<{ data: T[]; error: unknown }> {
+  const LOTE = 1000;
+  const tudo: T[] = [];
+  for (let de = 0; ; de += LOTE) {
+    const { data, error } = await pagina(de, de + LOTE - 1);
+    if (error) return { data: tudo, error };
+    const linhas = (data ?? []) as T[];
+    tudo.push(...linhas);
+    if (linhas.length < LOTE) return { data: tudo, error: null };
+  }
+}
+
 // Traduz erros para mensagens claras (sem expor detalhes internos).
 export function mensagemErro(e: unknown): string {
   const msg = (e as { message?: string })?.message ?? '';
