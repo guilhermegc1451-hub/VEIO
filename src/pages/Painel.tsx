@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type MouseEvent, type ReactNode } fro
 import { urlLogo } from '../lib/supabase';
 import { irPara, lerTela, useRota } from '../lib/rota';
 import { DadosProvider, iniciais, planoAtivo, useDados } from '../lib/dados';
-import { LIMITE_GRATIS, cartaoMostrado, cartaoNaVez, mesAtual, situacao } from '../lib/planos';
+import { LANCAMENTO, LIMITE_GRATIS, PRECO, cartaoMostrado, emLancamento, reais, cartaoNaVez, mesAtual, situacao } from '../lib/planos';
 import { useTema } from '../lib/tema';
 import { IcAjustes, IcCheckCirc, IcClientes, IcInicio, IcLua, IcMais, IcOrcamentos, IcPedras, IcSol } from '../components/Icones';
 import { Inicio } from './Inicio';
@@ -58,6 +58,9 @@ function Painel() {
   const ativo = planoAtivo(empresa);
   const [cartao, setCartao] = useState<null | 'lembrete' | 'limite'>(null);
   const fecharCartao = useCallback(() => setCartao(null), []);
+  // Aviso do fim do preço de lançamento: volta 2 dias depois de fechado.
+  const [lancFechado, setLancFechado] = useState(() => { try { return Date.now() < Number(localStorage.getItem('veio:lancamento') || 0); } catch { return false; } });
+  const fecharLanc = () => { try { localStorage.setItem('veio:lancamento', String(Date.now() + 2 * 86_400_000)); } catch { /* ignora */ } setLancFechado(true); };
   const [sugestao, setSugestao] = useState(false);
   const fecharSugestao = useCallback(() => setSugestao(false), []);
   useEffect(() => {
@@ -138,6 +141,12 @@ function Painel() {
           )}
           {empresa && sit.tipo === 'teste' && sit.diasTeste !== null && sit.diasTeste <= 5 && tela.nome !== 'planos' && (
             <div className="faixa-plano" role="status"><span>Faltam {sit.diasTeste} {sit.diasTeste === 1 ? 'dia' : 'dias'} do seu teste sem limite.</span><button onClick={() => irPara('/planos')}>Ver planos</button></div>
+          )}
+          {naoPaga && emLancamento() && !lancFechado && tela.nome === 'inicio' && (
+            <div className="lanc-aviso" role="status">
+              <p><strong>O preço de lançamento acaba em {LANCAMENTO.ate}.</strong> Assine até lá: {reais(LANCAMENTO.mensal)}/mês nos {LANCAMENTO.meses} primeiros meses (depois {reais(PRECO.mensal)}) ou {reais(LANCAMENTO.vitalicio)} uma vez só (depois {reais(PRECO.vitalicio)}).</p>
+              <div><button className="btn btn-primario btn-pequeno" onClick={() => irPara('/planos')}>Ver planos</button><button className="btn btn-fantasma btn-pequeno" onClick={fecharLanc}>Agora não</button></div>
+            </div>
           )}
           {empresa && sit.tipo === 'bloqueado' && (
             <div className="faixa-plano" role="status"><span>Conta bloqueada. Seus orçamentos continuam salvos.</span><a href={`https://wa.me/${WHATSAPP_VENDAS}`} target="_blank" rel="noopener noreferrer">Falar com o suporte</a></div>

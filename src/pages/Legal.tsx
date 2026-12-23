@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
 import { IcVoltar } from '../components/Icones';
 import { irPara } from '../lib/rota';
-import { LIMITE_GRATIS, PRECO } from '../lib/planos';
+import { LANCAMENTO, LIMITE_GRATIS, PRECO, reais } from '../lib/planos';
 
 export const WHATS_VEIO = 'https://wa.me/5512997079233';
-export const ATUALIZADO = '19/12/2026';
+export const ATUALIZADO = '23/12/2026';
 
 /** Links legais (rodapé). */
 export function LinksLegais({ className = 'links-legais' }: { className?: string }) {
@@ -56,8 +56,9 @@ export function Termos() {
         <ul>
           <li><strong>Teste:</strong> contas novas têm 14 dias sem limite de orçamentos.</li>
           <li><strong>Grátis:</strong> depois do teste, até {LIMITE_GRATIS} orçamentos por mês, sem custo.</li>
-          <li><strong>Mensal:</strong> R$ {PRECO.mensal} por mês, orçamentos ilimitados, renovado automaticamente todo mês até você cancelar.</li>
-          <li><strong>Vitalício:</strong> R$ {PRECO.vitalicio} em pagamento único, orçamentos ilimitados enquanto o VEIO estiver em funcionamento.</li>
+          <li><strong>Mensal:</strong> {reais(PRECO.mensal)} por mês, orçamentos ilimitados, renovado automaticamente todo mês até você cancelar.</li>
+          <li><strong>Vitalício:</strong> {reais(PRECO.vitalicio)} em pagamento único, orçamentos ilimitados enquanto o VEIO estiver em funcionamento.</li>
+          <li><strong>Preço de lançamento:</strong> quem contratar até {LANCAMENTO.ate} de 2027, às 23h59 (horário de Brasília), paga {reais(LANCAMENTO.mensal)} por mês nas {LANCAMENTO.meses} primeiras mensalidades do Mensal, que depois passa automaticamente para {reais(PRECO.mensal)} por mês, ou {reais(LANCAMENTO.vitalicio)} em pagamento único no Vitalício.</li>
         </ul>
         <p>Preços e condições podem mudar para novas contratações. Quem já assinou é avisado com antecedência antes de qualquer mudança no próprio plano.</p>
       </section>

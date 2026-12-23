@@ -302,3 +302,6 @@ html:has(.lp) { scroll-behavior: smooth; scroll-padding-top: 76px; }
   .lp-fala blockquote { align-self: end; }
   .lp-fala img { grid-column: 2; grid-row: 1 / span 2; margin-top: 0; }
 }
+
+.lp-plano .lp-depois { margin-top: -8px; color: var(--ink-2); font-size: 0.95rem; line-height: 1.45; }
+.lp-plano-destaque .lp-depois { color: rgba(244, 242, 236, 0.86); }

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { LIMITE_GRATIS, PRECO, STRIPE, linkPagamento, mesAtual, situacao, type TipoPago } from '../lib/planos';
+import { LANCAMENTO, LIMITE_GRATIS, PRECO, STRIPE, emLancamento, linkPagamento, mesAtual, mesVitalicio, precoAgora, reais, situacao, type TipoPago } from '../lib/planos';
 import { useDados } from '../lib/dados';
 import { supabase } from '../lib/supabase';
 import { irPara } from '../lib/rota';
@@ -50,8 +50,8 @@ export function CartaoAssinar({ motivo, fechar }: { motivo: 'lembrete' | 'limite
     : sit.tipo === 'teste'
       ? `Seu teste termina em ${sit.diasTeste} ${sit.diasTeste === 1 ? 'dia' : 'dias'}. Depois disso, o grátis fica limitado a ${LIMITE_GRATIS} orçamentos por mês.`
       : 'Cada orçamento que fica parado é uma obra que pode ir para o concorrente.';
-  const preco = tipo === 'mensal' ? `R$ ${PRECO.mensal}/mês` : `R$ ${PRECO.vitalicio} uma vez`;
-  const mesesEquivalentes = Math.round(PRECO.vitalicio / PRECO.mensal);
+  const preco = tipo === 'mensal' ? `${reais(precoAgora('mensal'))}/mês` : `${reais(precoAgora('vitalicio'))} uma vez`;
+  const lanc = emLancamento();
 
   return (
     <div className="fundo fundo-assinar" onMouseDown={(e) => e.target === e.currentTarget && fechar()}>
@@ -76,15 +76,17 @@ export function CartaoAssinar({ motivo, fechar }: { motivo: 'lembrete' | 'limite
           <div className="ca-opcoes" role="radiogroup" aria-label="Escolha o plano">
             <button role="radio" aria-checked={tipo === 'mensal'} className="ca-opcao" onClick={() => setTipo('mensal')}>
               <span className="ca-nome">Mensal</span>
-              <span className="ca-preco num">R$ {PRECO.mensal}<small>/mês</small></span>
-              <span className="ca-nota">Cancele quando quiser</span>
+              <span className="ca-preco num">{reais(precoAgora('mensal'))}<small>/mês</small></span>
+              <span className="ca-nota">{lanc ? `Por ${LANCAMENTO.meses} meses. Depois, ${reais(PRECO.mensal)}` : 'Cancele quando quiser'}</span>
             </button>
             <button role="radio" aria-checked={tipo === 'vitalicio'} className="ca-opcao" onClick={() => setTipo('vitalicio')}>
               <span className="ca-nome">Vitalício</span>
-              <span className="ca-preco num">R$ {PRECO.vitalicio}</span>
-              <span className="ca-nota">Uma vez · preço de {mesesEquivalentes} meses</span>
+              <span className="ca-preco num">{reais(precoAgora('vitalicio'))}</span>
+              <span className="ca-nota">{lanc ? `Uma vez. Depois do dia 5, ${reais(PRECO.vitalicio)}` : `Uma vez. Compensa a partir do ${mesVitalicio()}º mês`}</span>
             </button>
           </div>
+
+          {lanc && <p className="lanc-nota"><strong>Preço de lançamento até {LANCAMENTO.ate}.</strong></p>}
 
           <ul className="ca-beneficios">
             {BENEFICIOS.map((b) => <li key={b}><IcOk />{b}</li>)}

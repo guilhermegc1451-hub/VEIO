@@ -16,7 +16,7 @@ await db.exec(`
   grant usage on schema public, auth to anon, authenticated;
   grant execute on function auth.uid() to anon, authenticated;
 `);
-for (const f of ['001_veio_schema.sql', '002_funcoes_privadas.sql', '003_ferramentas.sql', '005_planos.sql', '006_excluir_conta.sql', '007_reembolso.sql', '008_ramos.sql', '009_sugestoes.sql', '010_acompanhamento.sql', '011_negociar.sql', '012_webhook_produtos.sql', '013_assinatura_pix.sql', '014_stripe_teste.sql', '015_negociar_obs.sql', '016_boleto_folga.sql', '017_telefone_cadastro.sql'])
+for (const f of ['001_veio_schema.sql', '002_funcoes_privadas.sql', '003_ferramentas.sql', '005_planos.sql', '006_excluir_conta.sql', '007_reembolso.sql', '008_ramos.sql', '009_sugestoes.sql', '010_acompanhamento.sql', '011_negociar.sql', '012_webhook_produtos.sql', '013_assinatura_pix.sql', '014_stripe_teste.sql', '015_negociar_obs.sql', '016_boleto_folga.sql', '017_telefone_cadastro.sql', '018_preco_lancamento.sql'])
   await db.exec(readFileSync(new URL('../supabase/migrations/' + f, import.meta.url), 'utf8'));
 
 const A = '11111111-1111-1111-1111-111111111111';
@@ -136,6 +136,9 @@ await db.exec('grant usage on schema public to service_role;');
 ok(await stripe('evt_0', 'checkout.session.completed', { mode: 'subscription', payment_status: 'unpaid', client_reference_id: idB }) === 'aguardando_pagamento', 'Pagamento não confirmado não libera plano');
 ok(await stripe('evt_1', 'checkout.session.completed', { mode: 'payment', payment_status: 'paid', client_reference_id: '00000000-0000-4000-8000-000000000000' }) === 'sem_empresa', 'Pagamento sem empresa válida não libera ninguém');
 ok(await stripe('evt_2', 'checkout.session.completed', { mode: 'subscription', payment_status: 'paid', client_reference_id: idB, customer: 'cus_b', subscription: 'sub_b', payment_link: 'plink_1UoYcnI8U0H9b25BSydXZ9iv', currency: 'brl', amount_total: 4900 }) === 'mensal', 'Assinatura mensal paga ativa o plano');
+ok(await stripe('evt_l1', 'checkout.session.completed', { mode: 'subscription', payment_status: 'paid', client_reference_id: idB, customer: 'cus_b', subscription: 'sub_b', payment_link: 'plink_1Upu0GI8U0H9b25BjZctZHW8', currency: 'brl', amount_total: 4900 }) === 'mensal', 'Link novo do Mensal com cupom de lançamento libera');
+ok(await stripe('evt_l2', 'checkout.session.completed', { mode: 'subscription', payment_status: 'paid', client_reference_id: idB, customer: 'cus_b', subscription: 'sub_b', payment_link: 'plink_1Upu0GI8U0H9b25BjZctZHW8', currency: 'brl', amount_total: 5990 }) === 'mensal', 'Link novo do Mensal com preço cheio libera');
+ok(await stripe('evt_l3', 'checkout.session.completed', { mode: 'payment', payment_status: 'paid', client_reference_id: idB, customer: 'cus_b', payment_link: 'plink_1Upu0II8U0H9b25BoKqtgUwV', currency: 'brl', amount_total: 4900 }) === 'valor_incorreto', 'Link novo do Vitalício com valor menor não libera');
 let eB = (await db.query('select plano, plano_ate from empresas where id = $1', [idB])).rows[0];
 ok(eB.plano === 'mensal' && new Date(eB.plano_ate) > new Date(Date.now() + 30 * 864e5), 'Mensal fica liberado por um mês');
 ok(!(await erroDe(() => como(B, () => db.query('select salvar_orcamento($1::jsonb)', [JSON.stringify(dadosB)])))), 'Com o Mensal, o limite some');

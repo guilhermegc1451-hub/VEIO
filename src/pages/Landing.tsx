@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { irPara } from '../lib/rota';
-import { LIMITE_GRATIS, PRECO } from '../lib/planos';
+import { LANCAMENTO, LIMITE_GRATIS, PRECO, emLancamento, mesVitalicio, precoAgora, reais } from '../lib/planos';
 import { aplicarTema } from '../lib/tema';
 import { CalculoRamo } from '../components/CalculoRamo';
 import { LinksLegais, WHATS_VEIO } from './Legal';
@@ -21,7 +21,8 @@ const EXEMPLO = [
 const TOTAL = EXEMPLO.reduce((s, i) => s + i.valor, 0);
 
 // A partir de qual mensalidade o Vitalício já saiu mais barato (conta feita com os preços reais).
-const MES_VITALICIO = Math.floor(PRECO.vitalicio / PRECO.mensal) + 1;
+const MES_VITALICIO = mesVitalicio();
+const LANC = emLancamento();
 
 const RECURSOS = [
   { Icone: IcLink, titulo: 'Link para o cliente aprovar', texto: 'O cliente abre no celular, vê tudo e aprova assinando com o dedo. Sem imprimir nada.' },
@@ -240,6 +241,7 @@ export function Landing() {
         <section className="lp-sec" id="planos">
           <h2>Planos</h2>
           <p className="lp-sec-sub">Todo cadastro começa com 14 dias com tudo liberado.</p>
+          {LANC && <p className="lanc-nota"><strong>Preço de lançamento até {LANCAMENTO.ate}.</strong> Quem assina até lá garante os valores abaixo.</p>}
           <div className="lp-planos">
             <div className="lp-plano">
               <h3>Grátis</h3>
@@ -253,7 +255,8 @@ export function Landing() {
             </div>
             <div className="lp-plano lp-plano-destaque">
               <h3>Mensal</h3>
-              <p className="lp-preco">R$ {PRECO.mensal}<span>/mês</span></p>
+              <p className="lp-preco">{reais(precoAgora('mensal'))}<span>/mês</span></p>
+              {LANC && <p className="lp-depois">Nos {LANCAMENTO.meses} primeiros meses. Depois, {reais(PRECO.mensal)}/mês.</p>}
               <ul>
                 <li><IcOk />Orçamentos ilimitados</li>
                 <li><IcOk />Link de aprovação e PDF com sua logo</li>
@@ -265,7 +268,8 @@ export function Landing() {
             </div>
             <div className="lp-plano">
               <h3>Vitalício</h3>
-              <p className="lp-preco">R$ {PRECO.vitalicio}<span> uma vez</span></p>
+              <p className="lp-preco">{reais(precoAgora('vitalicio'))}<span> uma vez</span></p>
+              {LANC && <p className="lp-depois">Depois de {LANCAMENTO.ate}, passa para {reais(PRECO.vitalicio)}.</p>}
               <ul>
                 <li><IcOk />Tudo do Mensal</li>
                 <li><IcOk />Sem mensalidade</li>

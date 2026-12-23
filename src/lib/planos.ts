@@ -1,6 +1,18 @@
 import type { Empresa } from './supabase';
 
-export const PRECO = { mensal: 49, vitalicio: 397 } as const;
+export const PRECO = { mensal: 59.9, vitalicio: 559 } as const;
+/** Preço de lançamento: vale para quem assina até 05/01/2027, 23h59 de Brasília. A Stripe usa a mesma data nos cupons. */
+export const LANCAMENTO = { mensal: 49, vitalicio: 397, meses: 3, fim: new Date('2027-01-05T23:59:59-03:00'), ate: '5 de janeiro', cupom: { mensal: 'VEIO49', vitalicio: 'VEIO397' } } as const;
+export const emLancamento = (agora = Date.now()) => agora <= LANCAMENTO.fim.getTime();
+export const reais = (v: number) => `R$\u00a0${v.toLocaleString('pt-BR', { minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 })}`;
+/** Quanto a pessoa paga se assinar agora. */
+export const precoAgora = (tipo: TipoPago) => (emLancamento() ? LANCAMENTO[tipo] : PRECO[tipo]);
+/** Em qual mês o Vitalício já saiu mais barato que o Mensal (com o preço de hoje). */
+export function mesVitalicio() {
+  let pago = 0, mes = 0;
+  while (pago <= precoAgora('vitalicio')) { mes++; pago += emLancamento() && mes <= LANCAMENTO.meses ? LANCAMENTO.mensal : PRECO.mensal; }
+  return mes;
+}
 export const LIMITE_GRATIS = 5;
 export type TipoPago = 'mensal' | 'vitalicio';
 
@@ -8,8 +20,8 @@ export type TipoPago = 'mensal' | 'vitalicio';
 // O plano só é liberado pelo webhook da Stripe no servidor, nunca por este link.
 const env = import.meta.env as Record<string, string | undefined>;
 export const STRIPE = {
-  mensal: env.VITE_STRIPE_LINK_MENSAL || 'https://buy.stripe.com/aFa5kD9wEcFSbuOdPV3VC01',
-  vitalicio: env.VITE_STRIPE_LINK_VITALICIO || 'https://buy.stripe.com/3cI14n9wEbBO2Yi5jp3VC02',
+  mensal: env.VITE_STRIPE_LINK_MENSAL || 'https://buy.stripe.com/dRm4gzaAIdJWcyS3bh3VC07',
+  vitalicio: env.VITE_STRIPE_LINK_VITALICIO || 'https://buy.stripe.com/14A3cv4ck6hu9mGbHN3VC08',
   portal: env.VITE_STRIPE_PORTAL || 'https://billing.stripe.com/p/login/bJe3cv5go9tGbuOcLR3VC00',
 };
 
@@ -52,6 +64,7 @@ export function linkPagamento(tipo: TipoPago, empresa: Empresa | null, email?: s
   }
   const q = new URLSearchParams({ client_reference_id: empresa.id });
   if (email) q.set('prefilled_email', email);
+  if (emLancamento()) q.set('prefilled_promo_code', LANCAMENTO.cupom[tipo]);
   return `${base}${base.includes('?') ? '&' : '?'}${q}`;
 }
 
