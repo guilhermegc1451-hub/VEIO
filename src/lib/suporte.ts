@@ -45,6 +45,11 @@ export async function chamarPessoa(): Promise<string | null> {
   return error ? mensagemErro(error) : null;
 }
 
+export async function encerrarSuporte(): Promise<string | null> {
+  const { error } = await supabase.rpc('suporte_encerrar');
+  return error ? mensagemErro(error) : null;
+}
+
 /** Quantas respostas ainda não foram lidas. Só fica perguntando ao banco enquanto uma pessoa está atendendo. */
 export function useSuporteNovas(aberto: boolean) {
   const [novas, setNovas] = useState(0);

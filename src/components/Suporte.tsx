@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { irPara } from '../lib/rota';
-import { TELAS_SUPORTE, chamarPessoa, enviarSuporte, lerSuporte, type Conversa } from '../lib/suporte';
+import { TELAS_SUPORTE, chamarPessoa, encerrarSuporte, enviarSuporte, lerSuporte, type Conversa } from '../lib/suporte';
 import { Folha } from './UI';
 import { IcSubir } from './Icones';
 
@@ -12,7 +12,8 @@ export function FolhaSuporte({ fechar }: { fechar: () => void }) {
   const [conversa, setConversa] = useState<Conversa | null>(null);
   const [texto, setTexto] = useState('');
   const [enviando, setEnviando] = useState('');
-  const [chamando, setChamando] = useState(false);
+  const [ocupado, setOcupado] = useState<'' | 'chamar' | 'encerrar'>('');
+  const [confirmar, setConfirmar] = useState(false);
   const [erro, setErro] = useState('');
   const lista = useRef<HTMLDivElement>(null);
 
@@ -51,11 +52,19 @@ export function FolhaSuporte({ fechar }: { fechar: () => void }) {
     else irPara(TELAS_SUPORTE[tela][0]);
   }
   async function pedirPessoa() {
-    if (chamando) return;
-    setErro(''); setChamando(true);
+    if (ocupado) return;
+    setErro(''); setOcupado('chamar');
     const falha = await chamarPessoa();
     await ler();
-    setChamando(false);
+    setOcupado('');
+    if (falha) setErro(falha);
+  }
+  async function encerrar() {
+    if (ocupado) return;
+    setErro(''); setOcupado('encerrar');
+    const falha = await encerrarSuporte();
+    await ler();
+    setOcupado(''); setConfirmar(false);
     if (falha) setErro(falha);
   }
 
@@ -80,9 +89,18 @@ export function FolhaSuporte({ fechar }: { fechar: () => void }) {
           <div className="sup-perguntas">{PERGUNTAS.map((p) => <button key={p} className="chip" onClick={() => mandar(p)}>{p}</button>)}</div>
         )}
         {erro && <p className="erro" role="alert">{erro}</p>}
-        {conversa && !pessoa && msgs.length > 0 && !enviando && (
-          <button className="sup-pessoa" onClick={pedirPessoa} disabled={chamando}>{chamando ? 'Chamando…' : 'Falar com uma pessoa'}</button>
-        )}
+        {conversa && msgs.length > 0 && !enviando && (confirmar ? (
+          <div className="sup-confirma" role="group" aria-label="Encerrar a conversa">
+            <span>Encerrar a conversa?</span>
+            <button className="btn btn-primario btn-pequeno" onClick={encerrar} disabled={!!ocupado}>{ocupado === 'encerrar' ? 'Encerrando…' : 'Encerrar'}</button>
+            <button className="btn btn-fantasma btn-pequeno" onClick={() => setConfirmar(false)}>Voltar</button>
+          </div>
+        ) : (
+          <div className="sup-acoes">
+            {!pessoa && <button className="sup-pessoa" onClick={pedirPessoa} disabled={!!ocupado}>{ocupado === 'chamar' ? 'Chamando…' : 'Falar com uma pessoa'}</button>}
+            <button className="sup-pessoa sup-encerrar" onClick={() => setConfirmar(true)} disabled={!!ocupado}>Encerrar conversa</button>
+          </div>
+        ))}
         <form className="sup-form" onSubmit={(e) => { e.preventDefault(); mandar(texto); }}>
           <textarea className="entrada" rows={1} value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={1000} aria-label="Sua mensagem" enterKeyHint="send"
             placeholder={pessoa ? 'Sua mensagem' : 'Escreva sua dúvida'}

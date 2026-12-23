@@ -16,7 +16,7 @@ await db.exec(`
   grant usage on schema public, auth to anon, authenticated;
   grant execute on function auth.uid() to anon, authenticated;
 `);
-for (const f of ['001_veio_schema.sql', '002_funcoes_privadas.sql', '003_ferramentas.sql', '005_planos.sql', '006_excluir_conta.sql', '007_reembolso.sql', '008_ramos.sql', '009_sugestoes.sql', '010_acompanhamento.sql', '011_negociar.sql', '012_webhook_produtos.sql', '013_assinatura_pix.sql', '014_stripe_teste.sql', '015_negociar_obs.sql', '016_boleto_folga.sql', '017_telefone_cadastro.sql', '018_preco_lancamento.sql', '019_suporte.sql', '020_suporte_melhor.sql'])
+for (const f of ['001_veio_schema.sql', '002_funcoes_privadas.sql', '003_ferramentas.sql', '005_planos.sql', '006_excluir_conta.sql', '007_reembolso.sql', '008_ramos.sql', '009_sugestoes.sql', '010_acompanhamento.sql', '011_negociar.sql', '012_webhook_produtos.sql', '013_assinatura_pix.sql', '014_stripe_teste.sql', '015_negociar_obs.sql', '016_boleto_folga.sql', '017_telefone_cadastro.sql', '018_preco_lancamento.sql', '019_suporte.sql', '020_suporte_melhor.sql', '021_suporte_encerrar.sql'])
   await db.exec(readFileSync(new URL('../supabase/migrations/' + f, import.meta.url), 'utf8'));
 
 const A = '11111111-1111-1111-1111-111111111111';
@@ -332,6 +332,15 @@ ok((await db.query("select count(*)::int n from privado.avisos_fila where tipo =
 await svc('select painel_suporte_resolver($1)', [env.conversa]);
 const env2 = (await como(A, () => db.query("select suporte_enviar('Outra dúvida') j"))).rows[0].j;
 ok(env2.conversa !== env.conversa && env2.status === 'ia', 'Conversa encerrada: a próxima dúvida começa de novo com a assistente');
+ok(await como(null, () => falha(() => db.query('select suporte_encerrar()'))), 'Visitante não encerra conversa');
+await como(B, () => db.query('select suporte_encerrar()'));
+ok((await como(A, () => db.query('select suporte_minha() j'))).rows[0].j.status === 'ia', 'B não encerra a conversa da A');
+await como(A, () => db.query('select suporte_encerrar()'));
+ok((await como(A, () => db.query('select suporte_minha() j'))).rows[0].j.mensagens.length === 0, 'Cliente encerra e a Ajuda volta limpa');
+ok((await svc('select painel_suporte() j'))[0].j.some((x) => x.id === env2.conversa && x.status === 'resolvida'), 'No painel do dono o histórico continua');
+await svc('select painel_suporte_responder($1, $2)', [env2.conversa, 'voltei']);
+ok((await como(A, () => db.query('select suporte_minha() j'))).rows[0].j.novas === 1, 'Se a equipe responde depois, a conversa volta para o cliente');
+await como(A, () => db.query('select suporte_encerrar()'));
 ok(await como(A, () => falha(() => db.query('select suporte_enviar($1)', ['x'.repeat(1001)]))) && await como(A, () => falha(() => db.query("select suporte_enviar('   ')"))), 'Mensagem vazia ou grande demais é recusada');
 for (let i = 0; i < 37; i++) await como(A, () => db.query("select suporte_enviar('repetida')"));
 ok((await erroDe(() => como(A, () => db.query("select suporte_enviar('demais')")))).includes('LIMITE_SUPORTE'), 'Limite de 40 mensagens por dia por pessoa');
