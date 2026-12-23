@@ -746,3 +746,9 @@ select.entrada { appearance: none; background-image: url("data:image/svg+xml,%3C
 .lanc-aviso > div { display: flex; flex-wrap: wrap; gap: 8px; }
 .lanc-aviso .btn { min-height: 44px; }
 @media (min-width: 900px) { .lanc-aviso { grid-template-columns: 1fr auto; align-items: center; } .conteudo > .lanc-aviso { grid-column: 1 / -1; column-span: all; } }
+
+/* Dica: serviços ficam na outra aba do catálogo */
+.dica-serv { display: grid; gap: 14px; margin-top: 20px; padding: 18px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); }
+.dica-serv h2 { font-size: 1.0625rem; text-wrap: balance; }
+.dica-serv p { margin-top: 4px; color: var(--ink-2); font-size: 0.9375rem; line-height: 1.45; }
+@media (min-width: 700px) { .dica-serv { grid-template-columns: 1fr auto; align-items: center; } }

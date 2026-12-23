@@ -2,18 +2,22 @@ import { useState } from 'react';
 import { supabase, mensagemErro, type Pedra } from '../lib/supabase';
 import { lerDinheiro, moeda, TIPOS_PEDRA } from '../lib/formato';
 import { UNIDADES, g, unidadeCurta, vocab, type UnidadeMaterial } from '../lib/ramos';
+import { irPara } from '../lib/rota';
 import { useDados } from '../lib/dados';
 import { AbasCatalogo } from './Catalogo';
 import { Botao, Campo, Folha, Vazio, useAviso } from '../components/UI';
 import { IcMais, IcPedras } from '../components/Icones';
 
 export function Pedras() {
-  const { empresa, pedras, recarregar } = useDados();
+  const { empresa, pedras, servicos, recarregar } = useDados();
   const avisar = useAviso();
   const [editando, setEditando] = useState<Partial<Pedra> | null>(null);
   const [nome, setNome] = useState('');
   const vc = vocab(empresa?.ramo);
   const mat = vc.material.toLowerCase();
+  // Exemplos do que se cobra à parte no ramo, sempre lembrando a instalação.
+  const ex = vc.exServicos.split(', ');
+  const cobra = (ex.some((x) => /instala|montagem|assentamento/.test(x)) ? ex : ['instalação', ...ex]).slice(0, 3);
   const [tipo, setTipo] = useState('');
   const [unidade, setUnidade] = useState<UnidadeMaterial>('m2');
   const [preco, setPreco] = useState('');
@@ -79,6 +83,16 @@ export function Pedras() {
             </button>
           ))}
         </div>
+      )}
+
+      {pedras.length > 0 && servicos.length === 0 && (
+        <section className="dica-serv entrar-3" aria-labelledby="t-dica-serv">
+          <div>
+            <h2 id="t-dica-serv">Cobra {cobra.slice(0, -1).join(', ')} ou {cobra[cobra.length - 1]}?</h2>
+            <p>Cadastre em Serviços e acabamentos. Depois é só escolher no orçamento, e o valor já soma no total.</p>
+          </div>
+          <button className="btn btn-secundario" onClick={() => irPara('/servicos')}><IcMais />Cadastrar serviços</button>
+        </section>
       )}
 
       {editando && (
