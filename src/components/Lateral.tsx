@@ -6,7 +6,7 @@ import { LIMITE_GRATIS, mesAtual, situacao } from '../lib/planos';
 import { useTema } from '../lib/tema';
 import { useAcompanhamento } from '../pages/Acompanhamento';
 import { Veios } from './Veios';
-import { IcLua, IcMais, IcSol } from './Icones';
+import { IcAjuda, IcLua, IcMais, IcSol } from './Icones';
 
 export interface ItemMenu { href: string; rotulo: string; Icone: ComponentType<SVGProps<SVGSVGElement>>; telas: string[]; soLateral?: boolean }
 
@@ -44,7 +44,7 @@ function usePendencias() {
   return listas ? listas.retomar.length + listas.cobrar.length + listas.avaliar.length : 0;
 }
 
-export function Lateral({ menu, telaAtual, aoSugerir }: { menu: ItemMenu[]; telaAtual: string; aoSugerir: () => void }) {
+export function Lateral({ menu, telaAtual, aoSugerir, aoPedirAjuda, respostas }: { menu: ItemMenu[]; telaAtual: string; aoSugerir: () => void; aoPedirAjuda: () => void; respostas: number }) {
   const { empresa, usoMes } = useDados();
   const { efetivo, alternar } = useTema();
   const pendencias = usePendencias();
@@ -85,6 +85,10 @@ export function Lateral({ menu, telaAtual, aoSugerir }: { menu: ItemMenu[]; tela
             <a href="/planos" onClick={ir('/planos')}>Tirar o limite</a>
           </div>
         )}
+        <button className="lateral-item lateral-ajuda" onClick={aoPedirAjuda}>
+          <IcAjuda /><span>Ajuda</span>
+          {respostas > 0 && <span className="lateral-num" aria-label={`${respostas} ${respostas === 1 ? 'resposta nova' : 'respostas novas'}`}>{respostas}</span>}
+        </button>
         <button className="lateral-sugestao" onClick={aoSugerir}>Enviar sugestão</button>
         <div className="lateral-conta">
           <a href="/ajustes" onClick={ir('/ajustes')} aria-label={`${empresa?.nome ?? 'Sua empresa'}, abrir ajustes`}>

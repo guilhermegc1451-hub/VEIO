@@ -4,7 +4,7 @@ import { irPara, lerTela, useRota } from '../lib/rota';
 import { DadosProvider, iniciais, planoAtivo, useDados } from '../lib/dados';
 import { LANCAMENTO, LIMITE_GRATIS, PRECO, cartaoMostrado, emLancamento, reais, cartaoNaVez, mesAtual, situacao } from '../lib/planos';
 import { useTema } from '../lib/tema';
-import { IcAjustes, IcCheckCirc, IcClientes, IcInicio, IcLua, IcMais, IcOrcamentos, IcPedras, IcSol } from '../components/Icones';
+import { IcAjuda, IcAjustes, IcCheckCirc, IcClientes, IcInicio, IcLua, IcMais, IcOrcamentos, IcPedras, IcSol } from '../components/Icones';
 import { Inicio } from './Inicio';
 import { Orcamentos } from './Orcamentos';
 import { Editor } from './Editor';
@@ -17,6 +17,8 @@ import { cookiesRespondido } from '../components/AvisoCookies';
 import { Lateral, useComputador, type ItemMenu } from '../components/Lateral';
 import { CartaoAssinar } from '../components/CartaoAssinar';
 import { FolhaSugestao } from '../components/Sugestao';
+import { FolhaSuporte } from '../components/Suporte';
+import { useSuporteNovas } from '../lib/suporte';
 import { Sugestoes } from './Sugestoes';
 import { Acompanhamento } from './Acompanhamento';
 
@@ -68,6 +70,9 @@ function Painel() {
     window.addEventListener('veio:sugestao', abrir);
     return () => window.removeEventListener('veio:sugestao', abrir);
   }, []);
+  const [ajuda, setAjuda] = useState(false);
+  const fecharAjuda = useCallback(() => setAjuda(false), []);
+  const respostas = useSuporteNovas(ajuda);
   const computador = useComputador();
   const naoPaga = !!empresa && !sit.pago && sit.tipo !== 'bloqueado';
 
@@ -125,7 +130,7 @@ function Painel() {
 
   return (
     <div className="app">
-      {computador && <Lateral menu={MENU} telaAtual={tela.nome} aoSugerir={() => setSugestao(true)} />}
+      {computador && <Lateral menu={MENU} telaAtual={tela.nome} aoSugerir={() => setSugestao(true)} aoPedirAjuda={() => setAjuda(true)} respostas={respostas} />}
 
       <div>
         <header className="barra-topo">
@@ -133,7 +138,12 @@ function Painel() {
             {logo ? <img src={logo} alt="" /> : <span className="avatar" style={{ width: 32, height: 32, borderRadius: 9, fontSize: '0.75rem' }}>{iniciais(empresa?.nome ?? 'V')}</span>}
             <span>{empresa?.nome ?? 'VEIO'}</span>
           </div>
-          <BotaoTema />
+          <div className="barra-acoes">
+            <button className="btn-ajuda" onClick={() => setAjuda(true)} aria-label={respostas ? `Ajuda, ${respostas} ${respostas === 1 ? 'resposta nova' : 'respostas novas'}` : 'Ajuda'}>
+              <IcAjuda />Ajuda{respostas > 0 && <b aria-hidden="true">{respostas}</b>}
+            </button>
+            <BotaoTema />
+          </div>
         </header>
         <main className="conteudo" key={tela.nome === 'ajustes' ? 'ajustes' : caminho} data-tela={tela.nome}>
           {empresa && sit.tipo === 'gratis' && usoMes >= LIMITE_GRATIS && tela.nome !== 'planos' && (
@@ -158,6 +168,7 @@ function Painel() {
       {comFab && <button className="btn btn-primario fab" onClick={() => irPara('/orcamentos/novo')}><IcMais />Novo orçamento</button>}
 
       {cartao && naoPaga && <CartaoAssinar motivo={cartao} fechar={fecharCartao} />}
+      {ajuda && empresa && <FolhaSuporte fechar={fecharAjuda} />}
       {sugestao && empresa && <FolhaSugestao fechar={fecharSugestao} />}
 
       <nav className="nav-baixo" aria-label="Menu">

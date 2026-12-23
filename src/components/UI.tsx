@@ -84,7 +84,8 @@ export function Folha({ titulo, fechar, children }: { titulo: string; fechar: ()
   useEffect(() => {
     const anterior = document.activeElement as HTMLElement | null;
     const el = ref.current;
-    el?.querySelector<HTMLElement>('input, select, textarea, button:not([data-fechar])')?.focus();
+    // [data-foco]: a folha escolhe onde começar (no chat, a conversa, para o teclado do celular não abrir sozinho).
+    (el?.querySelector<HTMLElement>('[data-foco]') ?? el?.querySelector<HTMLElement>('input, select, textarea, button:not([data-fechar])'))?.focus();
     const tecla = (e: KeyboardEvent) => {
       if (e.key === 'Escape') fecharRef.current();
       if (e.key === 'Tab' && el) {

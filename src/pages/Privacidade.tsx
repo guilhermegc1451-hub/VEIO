@@ -55,6 +55,7 @@ export function Privacidade() {
           <li><strong>Supabase:</strong> banco de dados, login e arquivos.</li>
           <li><strong>Vercel:</strong> hospedagem do site.</li>
           <li><strong>Stripe:</strong> pagamentos das assinaturas.</li>
+          <li><strong>Groq:</strong> inteligência artificial que responde na Ajuda do VEIO. Recebe só o que você escreve nessa conversa e o ramo da sua empresa, nunca seus orçamentos ou clientes. A conversa fica salva no VEIO e também é lida por quem atende o suporte.</li>
         </ul>
         <p>Esses fornecedores podem guardar dados em servidores fora do Brasil (transferência internacional, art. 33 da LGPD). Todos têm políticas próprias de proteção de dados e a comunicação com eles é criptografada.</p>
       </section>

@@ -16,7 +16,7 @@ await db.exec(`
   grant usage on schema public, auth to anon, authenticated;
   grant execute on function auth.uid() to anon, authenticated;
 `);
-for (const f of ['001_veio_schema.sql', '002_funcoes_privadas.sql', '003_ferramentas.sql', '005_planos.sql', '006_excluir_conta.sql', '007_reembolso.sql', '008_ramos.sql', '009_sugestoes.sql', '010_acompanhamento.sql', '011_negociar.sql', '012_webhook_produtos.sql', '013_assinatura_pix.sql', '014_stripe_teste.sql', '015_negociar_obs.sql', '016_boleto_folga.sql', '017_telefone_cadastro.sql', '018_preco_lancamento.sql'])
+for (const f of ['001_veio_schema.sql', '002_funcoes_privadas.sql', '003_ferramentas.sql', '005_planos.sql', '006_excluir_conta.sql', '007_reembolso.sql', '008_ramos.sql', '009_sugestoes.sql', '010_acompanhamento.sql', '011_negociar.sql', '012_webhook_produtos.sql', '013_assinatura_pix.sql', '014_stripe_teste.sql', '015_negociar_obs.sql', '016_boleto_folga.sql', '017_telefone_cadastro.sql', '018_preco_lancamento.sql', '019_suporte.sql'])
   await db.exec(readFileSync(new URL('../supabase/migrations/' + f, import.meta.url), 'utf8'));
 
 const A = '11111111-1111-1111-1111-111111111111';
@@ -295,6 +295,40 @@ ok(await como(B, () => falha(() => db.query(`update empresas set chave_pix = '<s
 ok(!(await erroDe(() => como(B, () => db.query(`update empresas set chave_pix = 'vendas@empresa.com', tipo_pix = 'email' where id = $1`, [idB])))), 'Empresa cadastra chave Pix');
 ok((await como(null, () => db.query('select orcamento_publico($1) j', [tokS]))).rows[0].j.empresa.chave_pix === 'vendas@empresa.com', 'Link do cliente mostra a chave Pix da empresa');
 
+// ===== 019: suporte =====
+await db.exec(`create table if not exists privado.avisos_fila (id bigint generated always as identity primary key, tipo text, conta uuid, criado_em timestamptz default now()); create schema if not exists net; create or replace function net.http_post(url text, body jsonb, timeout_milliseconds integer) returns bigint language sql as 'select 1::bigint'`);
+const svc = async (sql, p = []) => { await db.exec('reset role; set role service_role;'); try { return (await db.query(sql, p)).rows; } finally { await db.exec('reset role;'); } };
+ok(await como(null, () => falha(() => db.query("select suporte_enviar('oi')"))), 'Visitante não escreve no suporte');
+const env = (await como(A, () => db.query("select suporte_enviar('Onde coloco a instalação?') j"))).rows[0].j;
+ok(env.status === 'ia' && env.historico.length === 1 && env.historico[0].autor === 'cliente', 'Cliente escreve e a assistente recebe o histórico');
+ok(await como(A, () => falha(() => db.query('select * from privado.suporte_mensagens'))), 'Ninguém lê as mensagens direto no banco');
+ok(await como(A, () => falha(() => db.query('select suporte_ia($1, $2, null, false)', [env.conversa, 'falso']))), 'Cliente não finge ser a assistente');
+ok(await como(A, () => falha(() => db.query('select painel_suporte()'))) && await como(A, () => falha(() => db.query('select painel_suporte_responder($1, $2)', [env.conversa, 'falso']))), 'Cliente não abre nem responde pelo painel do dono');
+await svc('select suporte_ia($1, $2, $3, false)', [env.conversa, 'Em Catálogo, Serviços.', 'servicos']);
+ok((await como(B, () => db.query('select suporte_minha() j'))).rows[0].j.mensagens.length === 0, 'B não vê a conversa da A');
+let minha = (await como(A, () => db.query('select suporte_minha() j'))).rows[0].j;
+ok(minha.mensagens.length === 2 && minha.mensagens[1].tela === 'servicos' && minha.novas === 0, 'A vê a resposta da assistente');
+await como(A, () => db.query('select suporte_chamar()')); await como(A, () => db.query('select suporte_chamar()'));
+minha = (await como(A, () => db.query('select suporte_minha() j'))).rows[0].j;
+ok(minha.status === 'pessoa' && minha.mensagens.filter((m) => m.autor === 'sistema').length === 1, 'Chamar uma pessoa muda a conversa uma vez só');
+await svc('select suporte_ia($1, $2, null, false)', [env.conversa, 'atrasada']);
+ok((await como(A, () => db.query('select suporte_minha() j'))).rows[0].j.mensagens.length === 3, 'Depois que a pessoa assume, a assistente não fala mais');
+let painel = (await svc('select painel_suporte() j'))[0].j;
+ok(painel.length === 1 && painel[0].nome === 'Marmoraria A' && painel[0].novas === 1, 'Dono vê a conversa e quantas mensagens são novas');
+await svc('select painel_suporte_ver($1)', [env.conversa]);
+ok((await svc('select painel_suporte() j'))[0].j[0].novas === 0, 'Abrir a conversa marca como lida');
+await svc('select painel_suporte_responder($1, $2)', [env.conversa, 'Oi, aqui é o Guilherme!']);
+ok((await como(A, () => db.query('select suporte_minha() j'))).rows[0].j.novas === 1, 'Cliente vê que tem resposta nova');
+await como(A, () => db.query('select suporte_minha(true)'));
+ok((await como(A, () => db.query('select suporte_minha() j'))).rows[0].j.novas === 0, 'Abrir a ajuda marca a resposta como lida');
+ok((await db.query("select count(*)::int n from privado.avisos_fila where tipo = 'suporte'")).rows[0].n === 1, 'O dono é avisado no celular, sem repetir em seguida');
+await svc('select painel_suporte_resolver($1)', [env.conversa]);
+const env2 = (await como(A, () => db.query("select suporte_enviar('Outra dúvida') j"))).rows[0].j;
+ok(env2.conversa !== env.conversa && env2.status === 'ia', 'Conversa encerrada: a próxima dúvida começa de novo com a assistente');
+ok(await como(A, () => falha(() => db.query('select suporte_enviar($1)', ['x'.repeat(1001)]))) && await como(A, () => falha(() => db.query("select suporte_enviar('   ')"))), 'Mensagem vazia ou grande demais é recusada');
+for (let i = 0; i < 38; i++) await como(A, () => db.query("select suporte_enviar('repetida')"));
+ok((await erroDe(() => como(A, () => db.query("select suporte_enviar('demais')")))).includes('LIMITE_SUPORTE'), 'Limite de 40 mensagens por dia por pessoa');
+
 // ===== 006: excluir conta =====
 ok(await como(null, () => falha(() => db.query("select excluir_minha_conta('EXCLUIR')"))), 'Visitante não exclui conta de ninguém');
 ok(await como(A, () => falha(() => db.query("select excluir_minha_conta('sim')"))), 'Exclusão exige digitar EXCLUIR');
@@ -306,6 +340,8 @@ ok(!(await erroDe(() => como(A, () => db.query("select excluir_minha_conta('EXCL
 const resto = (await db.query(`select (select count(*) from empresas where id = $1) + (select count(*) from orcamentos where empresa_id = $1) + (select count(*) from orcamento_itens where empresa_id = $1) + (select count(*) from pagamentos where empresa_id = $1) + (select count(*) from clientes where empresa_id = $1) + (select count(*) from pedras where empresa_id = $1) + (select count(*) from auth.users where id = $2) as n`, [idA, A])).rows[0].n;
 ok(Number(resto) === 0, 'Exclusão apaga empresa, orçamentos, itens, pagamentos, clientes, pedras e login');
 ok((await db.query('select count(*)::int n from orcamentos where empresa_id = $1', [idB])).rows[0].n === antesB, 'Excluir a conta da A não mexe em nada da B');
+
+ok((await db.query('select count(*)::int n from privado.suporte_conversas where empresa_id = $1', [idA])).rows[0].n === 0, 'Excluir a conta apaga as conversas do suporte');
 
 console.log(falhas ? `\n${falhas} FALHA(S)` : '\nTodos os testes de segurança passaram');
 process.exit(falhas ? 1 : 0);
