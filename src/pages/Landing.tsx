@@ -135,6 +135,13 @@ export function Landing() {
           <CalculoRamo aoCriar={() => irPara('/criar')} />
         </section>
 
+        <section className="lp-sec lp-fala" aria-label="Quem usa o VEIO">
+          <figure>
+            <blockquote>“Me deu o resultado na hora. Antes eu tinha que tá calculando.”</blockquote>
+            <figcaption><strong>Roni</strong><span>RA Roni Azulejista</span></figcaption>
+          </figure>
+        </section>
+
         <section className="lp-sec">
           <h2>Do caderno para o link aprovado</h2>
           <div className="lp-comparar">
