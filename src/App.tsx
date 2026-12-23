@@ -6,6 +6,8 @@ import { useTema } from './lib/tema';
 import { Splash } from './components/Splash';
 import { Landing } from './pages/Landing';
 import { Reembolso, Termos } from './pages/Legal';
+import { Instalar } from './pages/Instalar';
+import { ondeEstou } from './lib/instalar';
 import { pixelPagina } from './lib/pixel';
 import { AvisoCookies } from './components/AvisoCookies';
 
@@ -90,6 +92,7 @@ export function App() {
   if (caminho === '/privacidade') return <Suspense fallback={null}><Privacidade /></Suspense>;
   if (caminho === '/termos') return <Termos />;
   if (caminho === '/reembolso') return <Reembolso />;
+  if (caminho === '/instalar') return <Instalar />;
   if (token) return <Suspense fallback={null}><Publico token={token} /><AvisoCookies /></Suspense>;
 
   return (
@@ -97,7 +100,7 @@ export function App() {
       {pronto && <AvisoCookies />}
       {!splashFora && <Splash saindo={splashSaindo} />}
       <Suspense fallback={splashFora ? <div className="carregando-tela" role="status" aria-label="Carregando" /> : null}>
-      {pronto && (!sessao && !recuperacao && !avisoLink && caminho === '/' ? (
+      {pronto && (!sessao && !recuperacao && !avisoLink && caminho === '/' && ondeEstou() !== 'instalado' ? (
         <Landing />
       ) : !sessao || recuperacao ? (
         <Auth key={caminho === '/criar' ? 'criar' : 'entrar'} inicial={caminho === '/criar' ? 'criar' : 'entrar'} recuperacao={recuperacao} aviso={avisoLink} aoTrocarSenha={() => setTimeout(() => setRecuperacao(false), 1200)} />

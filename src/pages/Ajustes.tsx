@@ -10,7 +10,9 @@ import { useTema, type Tema } from '../lib/tema';
 import { prepararLogo } from '../lib/imagem';
 import { Botao, Campo, CampoSenha, Folha, useAviso } from '../components/UI';
 import { useComputador } from '../components/Lateral';
-import { IcAlerta, IcCadeado, IcCartao, IcDinheiro, IcEmail, IcEmpresa, IcImagem, IcOrcamentos, IcSair, IcSeta, IcSol, IcVoltar } from '../components/Icones';
+import { IcAlerta, IcCadeado, IcCartao, IcDinheiro, IcEmail, IcEmpresa, IcImagem, IcOrcamentos, IcPdf, IcSair, IcSeta, IcSol, IcVoltar } from '../components/Icones';
+import { InstalarApp } from '../components/InstalarApp';
+import { ondeEstou } from '../lib/instalar';
 import { LinksLegais } from './Legal';
 
 const PLANOS: Record<string, string> = { teste: 'Teste grátis', gratis: 'Grátis', mensal: 'Mensal', vitalicio: 'Vitalício', bloqueado: 'Bloqueado' };
@@ -22,9 +24,10 @@ const SECOES: Record<SecaoAjustes, { titulo: string; texto: string; Icone: Compo
   cobranca: { titulo: 'Pix e avaliação', texto: 'Usados nas mensagens de cobrança e de pós-venda.', Icone: IcDinheiro },
   plano: { titulo: 'Plano', texto: 'Sua assinatura do VEIO.', Icone: IcCartao },
   aparencia: { titulo: 'Aparência', texto: 'Vale só para este aparelho.', Icone: IcSol },
+  aplicativo: { titulo: 'Instalar o app', texto: 'O VEIO vira um aplicativo: abre pelo ícone, em tela cheia, sem digitar o endereço.', Icone: IcPdf },
   conta: { titulo: 'Conta e segurança', texto: 'Seu login, sua senha e seus aparelhos.', Icone: IcCadeado },
 };
-const GRUPOS: SecaoAjustes[][] = [['empresa', 'orcamentos', 'cobranca'], ['plano', 'aparencia', 'conta']];
+const GRUPOS: SecaoAjustes[][] = [['empresa', 'orcamentos', 'cobranca'], ['plano', 'aparencia', 'aplicativo', 'conta']];
 /** Se a pessoa chegou na seção pela lista, o voltar desfaz esse passo em vez de empilhar outro. */
 let veioDaLista = false;
 
@@ -184,6 +187,7 @@ export function Ajustes({ secao }: { secao?: SecaoAjustes }) {
     cobranca: empresa?.chave_pix ? 'Chave Pix cadastrada' : 'Sem chave Pix',
     plano: PLANOS[sit.tipo] + (sit.tipo === 'teste' && sit.ate ? ` até ${data(sit.ate)}` : ''),
     aparencia: TEMAS[tema],
+    aplicativo: ondeEstou() === 'instalado' ? 'Já instalado neste aparelho' : 'Ícone na tela, sem digitar endereço',
     conta: email,
   };
   const atual = secao ?? (duasColunas ? 'empresa' : undefined);
@@ -321,6 +325,7 @@ export function Ajustes({ secao }: { secao?: SecaoAjustes }) {
       ))}
     </div>
   );
+  else if (atual === 'aplicativo') corpo = <InstalarApp />;
   else if (atual === 'conta') corpo = (
     <div className="aj-conta">
       <div className="aj-acao"><div><strong>E-mail</strong><span className="sub">{email}</span></div></div>

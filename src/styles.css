@@ -723,3 +723,17 @@ select.entrada { appearance: none; background-image: url("data:image/svg+xml,%3C
   .un-medida span { display: none; }
   .item-cartao .grade-3 { grid-template-columns: 1fr 1fr 0.55fr; }
 }
+
+/* Instalar o app */
+.inst-pagina { min-height: 100dvh; }
+.inst-topo { display: grid; gap: 8px; justify-items: center; text-align: center; }
+.inst-topo img { border-radius: 22px; margin-bottom: 12px; }
+.inst-topo p { color: var(--ink-2); text-wrap: balance; }
+.inst { display: grid; gap: 14px; max-width: 480px; }
+.inst-passos { list-style: none; margin: 0; padding: 0; counter-reset: passo; display: grid; }
+.inst-passos li { counter-increment: passo; display: grid; grid-template-columns: 32px 1fr; gap: 12px; align-items: baseline; padding: 14px 0; border-top: 1px solid var(--line); line-height: 1.45; }
+.inst-passos li:first-child { border-top: 0; }
+.inst-passos li::before { content: counter(passo); font-family: var(--font-display); font-weight: 600; font-size: 1.25rem; color: var(--ink-3); }
+.inst-ok { display: flex; gap: 10px; align-items: center; line-height: 1.45; }
+.inst-ok svg { width: 22px; height: 22px; flex: none; }
+.lp-instalar { color: inherit; text-decoration: underline; text-underline-offset: 3px; }

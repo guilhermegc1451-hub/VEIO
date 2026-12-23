@@ -22,7 +22,7 @@ export function useRota() {
 
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export const SECOES_AJUSTES = ['empresa', 'orcamentos', 'cobranca', 'plano', 'aparencia', 'conta'] as const;
+export const SECOES_AJUSTES = ['empresa', 'orcamentos', 'cobranca', 'plano', 'aparencia', 'aplicativo', 'conta'] as const;
 export type SecaoAjustes = (typeof SECOES_AJUSTES)[number];
 
 export type Tela =

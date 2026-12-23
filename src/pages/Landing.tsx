@@ -31,7 +31,7 @@ const RECURSOS = [
 ];
 
 const PERGUNTAS = [
-  { p: 'Preciso instalar alguma coisa?', r: 'Não. O VEIO funciona no navegador do celular ou do computador. Se quiser, dá para adicionar o atalho na tela inicial do celular.' },
+  { p: 'O VEIO é um aplicativo?', r: 'Sim. Você instala pelo próprio site, sem passar pela loja, e ele abre pelo ícone, em tela cheia. Se preferir, use direto no navegador do celular ou do computador. A conta é a mesma. É preciso ter internet.' },
   { p: 'Preciso de cartão para testar?', r: `Não. Você cria a conta e usa tudo liberado por 14 dias. Depois, se não assinar, continua no plano Grátis com ${LIMITE_GRATIS} orçamentos por mês.` },
   { p: 'Posso cancelar o Mensal quando quiser?', r: 'Pode. O cancelamento é feito por você mesmo, sem multa. Seus orçamentos continuam salvos.' },
   { p: 'E se eu me arrepender da compra?', r: 'Você tem 7 dias depois do pagamento para pedir o reembolso, como garante o Código de Defesa do Consumidor.' },
@@ -97,7 +97,7 @@ export function Landing() {
               <a href="/criar" onClick={ir('/criar')} className="btn lp-btn-claro lp-btn-g">Testar grátis por 14 dias</a>
               <a href="#conta" className="btn lp-btn-vidro lp-btn-g">Fazer uma conta agora</a>
             </div>
-            <p className="lp-nota">Sem cartão de crédito. Funciona no celular.</p>
+            <p className="lp-nota">Sem cartão de crédito. <a className="lp-instalar" href="/instalar" onClick={ir('/instalar')}>Instala no celular como aplicativo</a>.</p>
           </div>
 
           <div className="lp-palco" aria-hidden="true">
