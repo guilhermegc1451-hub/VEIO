@@ -296,3 +296,9 @@ html:has(.lp) { scroll-behavior: smooth; scroll-padding-top: 76px; }
 .lp-fala blockquote { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: clamp(1.75rem, 5.4vw, 3.1rem); line-height: 1.12; letter-spacing: -0.02em; max-width: 20ch; text-wrap: balance; }
 .lp-fala figcaption { display: grid; gap: 2px; padding-left: 16px; border-left: 3px solid var(--veio-forte); }
 .lp-fala figcaption span { color: var(--ink-2); font-size: 0.95rem; }
+.lp-fala img { display: block; width: 100%; max-width: 560px; height: auto; border-radius: var(--r-lg); border: 1px solid var(--line); margin-top: 8px; }
+@media (min-width: 900px) {
+  .lp-fala figure { grid-template-columns: 1fr minmax(0, 520px); grid-template-rows: auto 1fr; column-gap: 56px; align-items: start; }
+  .lp-fala blockquote { align-self: end; }
+  .lp-fala img { grid-column: 2; grid-row: 1 / span 2; margin-top: 0; }
+}

@@ -139,6 +139,8 @@ export function Landing() {
           <figure>
             <blockquote>“Me deu o resultado na hora. Antes eu tinha que tá calculando.”</blockquote>
             <figcaption><strong>Roni</strong><span>RA Roni Azulejista</span></figcaption>
+            <img src="/conversa-roni.webp" width={884} height={516} loading="lazy" decoding="async"
+              alt="Conversa no WhatsApp. Roni: “Ta sensacional consegui fazer meu orçamento direitinho”. VEIO: “Me conta uma coisa: o que faltou ou o que você mudaria?” Roni: “Pra mim nao faltou nada porque me deu o resultado na hora e antes eu tinha q ta calculando resultado”." />
           </figure>
         </section>
 
