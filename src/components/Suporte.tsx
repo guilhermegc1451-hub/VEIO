@@ -29,6 +29,8 @@ export function FolhaSuporte({ fechar }: { fechar: () => void }) {
 
   const msgs = conversa?.mensagens ?? [];
   const pessoa = conversa?.status === 'pessoa';
+  // A assistente segue ajudando até alguém da equipe responder.
+  const comIa = !msgs.some((m) => m.autor === 'dono');
   const ultimo = msgs[msgs.length - 1]?.id;
   // A mensagem que acabou de sair aparece na hora; quando o banco devolve a lista, ela já está lá.
   const saindo = enviando && !msgs.slice(-3).some((m) => m.autor === 'cliente' && m.texto === enviando) ? enviando : '';
@@ -42,6 +44,11 @@ export function FolhaSuporte({ fechar }: { fechar: () => void }) {
     await ler();
     setEnviando('');
     if (falha) { setErro(falha); setTexto(v); }
+  }
+  function abrirTela(tela: string) {
+    fechar();
+    if (tela === 'sugestao') window.dispatchEvent(new Event('veio:sugestao'));
+    else irPara(TELAS_SUPORTE[tela][0]);
   }
   async function pedirPessoa() {
     if (chamando) return;
@@ -59,14 +66,14 @@ export function FolhaSuporte({ fechar }: { fechar: () => void }) {
           <div className="sup-msg ia"><p>Oi! Sou a assistente virtual do VEIO. Me conta o que você quer fazer.</p></div>
           {msgs.map((m) => m.autor === 'sistema' ? <p key={m.id} className="sup-nota">{m.texto}</p> : (
             <div key={m.id} className={`sup-msg ${m.autor}`}>
-              {m.autor === 'dono' && <strong>Guilherme, do VEIO</strong>}
+              {m.autor === 'dono' && <strong>Equipe do VEIO</strong>}
               <p>{m.texto}</p>
-              {m.tela && TELAS_SUPORTE[m.tela] && <button className="btn btn-pequeno sup-ir" onClick={() => { fechar(); irPara(TELAS_SUPORTE[m.tela!][0]); }}>{TELAS_SUPORTE[m.tela][1]}</button>}
+              {m.tela && TELAS_SUPORTE[m.tela] && <button className="btn btn-pequeno sup-ir" onClick={() => abrirTela(m.tela!)}>{TELAS_SUPORTE[m.tela][1]}</button>}
               <small>{hora(m.criado_em)}</small>
             </div>
           ))}
           {saindo && <div className="sup-msg cliente"><p>{saindo}</p></div>}
-          {enviando && !pessoa && <div className="sup-msg ia sup-digitando" role="status" aria-label="Escrevendo a resposta"><i /><i /><i /></div>}
+          {enviando && comIa && <div className="sup-msg ia sup-digitando" role="status" aria-label="Escrevendo a resposta"><i /><i /><i /></div>}
         </div>
 
         {conversa && msgs.length === 0 && !enviando && (

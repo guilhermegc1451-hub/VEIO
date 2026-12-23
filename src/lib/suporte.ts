@@ -12,11 +12,13 @@ export const TELAS_SUPORTE: Record<string, [caminho: string, rotulo: string]> = 
   catalogo: ['/catalogo', 'Abrir o Catálogo'],
   servicos: ['/servicos', 'Abrir Serviços'],
   acompanhamento: ['/acompanhamento', 'Abrir Acompanhamento'],
+  sugestao: ['', 'Mandar minha sugestão'],
   planos: ['/planos', 'Ver os planos'],
   instalar: ['/ajustes/aplicativo', 'Instalar o app'],
   'ajustes/empresa': ['/ajustes/empresa', 'Abrir Sua empresa'],
   'ajustes/orcamentos': ['/ajustes/orcamentos', 'Abrir Padrões do orçamento'],
   'ajustes/cobranca': ['/ajustes/cobranca', 'Abrir Pix e avaliação'],
+  'ajustes/aparencia': ['/ajustes/aparencia', 'Abrir Aparência'],
   'ajustes/conta': ['/ajustes/conta', 'Abrir Conta e segurança'],
 };
 
@@ -28,11 +30,11 @@ export async function lerSuporte(marcarLida: boolean): Promise<Conversa | null> 
 
 /** Manda a mensagem e espera a resposta. Devolve o texto do erro, ou null se deu certo. */
 export async function enviarSuporte(texto: string): Promise<string | null> {
-  const { error } = await supabase.functions.invoke('suporte', { body: { texto } });
+  const { error } = await supabase.functions.invoke('suporte', { body: { texto, pagina: location.pathname.slice(0, 80) } });
   if (!error) return null;
   let codigo = '';
   try { codigo = (await (error as { context?: Response }).context?.json())?.erro ?? ''; } catch { /* sem detalhes */ }
-  if (codigo === 'LIMITE_SUPORTE') return 'Você mandou muitas mensagens hoje. Toque em “Falar com uma pessoa” que eu respondo por aqui.';
+  if (codigo === 'LIMITE_SUPORTE') return 'Você mandou muitas mensagens hoje. Toque em “Falar com uma pessoa” e nossa equipe responde por aqui.';
   if (codigo === 'SESSAO') return 'Sua sessão expirou. Saia e entre de novo.';
   if (codigo === 'MENSAGEM_INVALIDA') return 'A mensagem ficou grande demais. Tente em partes menores.';
   return 'Não consegui enviar. Confira sua internet e tente de novo.';

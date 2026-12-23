@@ -1,9 +1,10 @@
 // VEIO · suporte. Recebe a mensagem de quem está logado, responde com a assistente ou chama uma pessoa.
 // Segredo (Supabase → Edge Functions → Secrets): GROQ_API_KEY. Sem ele, toda conversa vai direto para uma pessoa.
 import { perguntar, querPessoa, type Fala } from './ia.ts';
+import { telaDe, type Conta } from './guia.ts';
 
 const ORIGENS = new Set(['https://www.veioapp.com.br', 'https://veioapp.com.br']);
-const NAO_DEU = 'Essa eu não consigo te responder com certeza.';
+const NAO_DEU = 'Não consegui responder agora, então passei sua pergunta para a nossa equipe.';
 
 function chaveServico(): string {
   const antiga = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
@@ -26,8 +27,8 @@ Deno.serve(async (req) => {
   if (!token || !publica) return responder(401, { erro: 'SESSAO' });
   const corpo = await req.text();
   if (corpo.length > 8000) return responder(413, { erro: 'MENSAGEM_INVALIDA' });
-  let texto: unknown;
-  try { texto = JSON.parse(corpo)?.texto; } catch { return responder(400, { erro: 'MENSAGEM_INVALIDA' }); }
+  let texto: unknown, pagina: unknown;
+  try { ({ texto, pagina } = JSON.parse(corpo) ?? {}); } catch { return responder(400, { erro: 'MENSAGEM_INVALIDA' }); }
   if (typeof texto !== 'string') return responder(400, { erro: 'MENSAGEM_INVALIDA' });
 
   const url = Deno.env.get('SUPABASE_URL') ?? '';
@@ -40,12 +41,12 @@ Deno.serve(async (req) => {
     const erro = /LIMITE_SUPORTE|MENSAGEM_INVALIDA/.exec(m)?.[0] ?? (r.status === 401 || r.status === 403 ? 'SESSAO' : 'FALHA');
     return responder(erro === 'FALHA' ? 502 : r.status === 401 ? 401 : 400, { erro });
   }
-  const c = await r.json() as { conversa: string; status: string; ramo: string | null; historico: Fala[] };
-  if (c.status !== 'ia') return responder(200, { ok: true }); // uma pessoa já está atendendo
+  const c = await r.json() as { conversa: string; status: string; com_ia: boolean; ramo: string | null; conta: Conta | null; historico: Fala[] };
+  if (!c.com_ia) return responder(200, { ok: true }); // uma pessoa já respondeu e está atendendo
 
   const s = querPessoa(texto)
     ? { resposta: '', chamar: true, tela: null }
-    : (await perguntar(c.historico, c.ramo, Deno.env.get('GROQ_API_KEY')?.trim() ?? '')) ?? { resposta: NAO_DEU, chamar: true, tela: null };
+    : (await perguntar(c.historico, c.ramo, Deno.env.get('GROQ_API_KEY')?.trim() ?? '', fetch, c.conta, telaDe(pagina))) ?? { resposta: NAO_DEU, chamar: true, tela: null };
 
   const chave = chaveServico();
   const g = await fetch(`${url}/rest/v1/rpc/suporte_ia`, {
