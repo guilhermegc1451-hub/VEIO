@@ -7,6 +7,7 @@ import { compartilharOuBaixar, gerarPdf } from '../lib/pdf';
 import { comprimir } from '../lib/imagem';
 import { Botao, Campo, Folha, useAviso } from '../components/UI';
 import { descreverMedida } from '../lib/ramos';
+import { ConviteTela } from '../components/ConviteTela';
 import { IcCamera, IcCheckCirc, IcCopiar, IcDinheiro, IcEditar, IcEnviar, IcLink, IcLixo, IcMais, IcOlho, IcPdf, IcVoltar } from '../components/Icones';
 
 const ORDEM: Status[] = ['rascunho', 'enviado', 'aprovado', 'producao', 'instalado', 'recusado'];
@@ -233,6 +234,8 @@ export function Ver({ id }: { id: string }) {
         </div>
         <button className="btn btn-fantasma" onClick={() => irPara(`/orcamentos/${orc.id}/editar`)}><IcEditar />Editar orçamento</button>
       </div>
+
+      {orc.numero === 1 && <ConviteTela />}
 
       <section className="secao entrar-3" aria-labelledby="t-status">
         <h2 className="rotulo" id="t-status">Situação</h2>

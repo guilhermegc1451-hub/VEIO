@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase, mensagemErro, type Cliente, type Item, type Orcamento } from '../lib/supabase';
 import { formatarTelefone, lerNumero, moeda, numero, soDigitos, telefoneValido, UNIDADE_CURTA } from '../lib/formato';
 import { irPara } from '../lib/rota';
 import { planoAtivo, useDados } from '../lib/dados';
 import { LIMITE_GRATIS, podeCriar } from '../lib/planos';
 import { OUTRA_PECA, g, medidaPeca, unidadeCurta, vocab } from '../lib/ramos';
+import { corrigir, deCm, estranha, guardarUnMedida, legivel, lerUnMedida, paraCm, trocarUn, type UnMedida } from '../lib/medida';
 import { Botao, Campo, Vazio, useAviso } from '../components/UI';
 import { IcAlerta, IcLixo, IcMais, IcPedras, IcVoltar } from '../components/Icones';
 
@@ -38,6 +39,12 @@ export function Editor({ id, clienteId }: { id?: string; clienteId?: string }) {
   const [prazo, setPrazo] = useState(empresa?.prazo_entrega ?? '');
   const [garantia, setGarantia] = useState(empresa?.garantia ?? '');
   const [pecas, setPecas] = useState<PecaForm[]>(() => [novaPeca(pedrasAtivas[0]?.id ?? '', vocab(empresa?.ramo).pecas[0])]);
+  const [un, setUn] = useState<UnMedida>(lerUnMedida);
+  // Só pergunta sobre a medida depois que a pessoa sai dos campos (com folga, para não mexer a tela no meio de um toque).
+  const [medindo, setMedindo] = useState<number | null>(null);
+  const relogio = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(relogio.current), []);
+  const [medidaOk, setMedidaOk] = useState<Set<string>>(new Set());
   const [servs, setServs] = useState<ServForm[]>([]);
   const [erros, setErros] = useState<Record<string, string>>({});
   const [salvando, setSalvando] = useState(false);
@@ -77,11 +84,12 @@ export function Editor({ id, clienteId }: { id?: string; clienteId?: string }) {
       const itens = (i.data ?? []) as Item[];
       setPecas(itens.filter((x) => x.tipo === 'peca').map((x) => ({
         k: seq++, peca: PECAS.includes(x.descricao) ? x.descricao : OUTRA_PECA, livre: PECAS.includes(x.descricao) ? '' : x.descricao,
-        pedra_id: x.pedra_id ?? '', comp: txt(x.comprimento_cm), larg: txt(x.largura_cm), qtd: txt(x.quantidade),
+        pedra_id: x.pedra_id ?? '', comp: deCm(x.comprimento_cm, un), larg: deCm(x.largura_cm, un), qtd: txt(x.quantidade),
       })));
       setServs(itens.filter((x) => x.tipo === 'servico').map((x) => ({ k: seq++, servico_id: x.servico_id ?? '', qtd: txt(x.quantidade) })));
       setCarregando(false);
     })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- só carrega uma vez; a unidade é convertida ao trocar
   }, [id, avisar]);
 
   // Aviso ao sair com alterações não salvas.
@@ -96,7 +104,7 @@ export function Editor({ id, clienteId }: { id?: string; clienteId?: string }) {
   const calc = useMemo(() => {
     const linhasP = pecas.map((p) => {
       const pedra = pedras.find((x) => x.id === p.pedra_id);
-      const c = lerNumero(p.comp), l = lerNumero(p.larg), q = lerNumero(p.qtd);
+      const c = paraCm(p.comp, un), l = paraCm(p.larg, un), q = lerNumero(p.qtd);
       const area = medidaPeca(pedra?.unidade, c, l, q);
       return { area, un: unidadeCurta(pedra?.unidade), valor: pedra ? Math.round(area * pedra.preco_m2 * 100) / 100 : 0 };
     });
@@ -108,7 +116,20 @@ export function Editor({ id, clienteId }: { id?: string; clienteId?: string }) {
     const sub = [...linhasP, ...linhasS].reduce((t, x) => t + x.valor, 0);
     const d = Math.min(Math.max(lerNumero(desconto) || 0, 0), sub);
     return { linhasP, linhasS, sub, total: sub - d };
-  }, [pecas, servs, desconto, pedras, servicos]);
+  }, [pecas, servs, desconto, pedras, servicos, un]);
+
+  function trocarUnidade(nova: UnMedida) {
+    if (nova === un) return;
+    setPecas((l) => l.map((p) => ({ ...p, comp: trocarUn(p.comp, un, nova, 'comp'), larg: trocarUn(p.larg, un, nova, 'larg') })));
+    setMedidaOk(new Set()); setErros({}); setUn(nova); guardarUnMedida(nova);
+  }
+  /** Lados da peça com cara de unidade trocada (a confirmação vale só para o valor confirmado). */
+  const duvidas = (p: PecaForm) => {
+    const u = unDe(p.pedra_id);
+    if (u === 'un' || medidaOk.has(`${p.k}:${p.comp}:${p.larg}`)) return [];
+    return (u === 'm2' ? ['comp', 'larg'] as const : ['comp'] as const).filter((lado) => estranha(p[lado], un, lado));
+  };
+  const corrigirPeca = (k: number) => { setSujo(true); setPecas((l) => l.map((p) => { if (p.k !== k) return p; const n = { ...p }; duvidas(p).forEach((d) => { n[d] = corrigir(p[d], un); }); return n; })); };
 
   const mudarPeca = (k: number, campo: keyof PecaForm, v: string) => { setSujo(true); setPecas((l) => l.map((p) => (p.k === k ? { ...p, [campo]: v } : p))); };
   const mudarServ = (k: number, campo: keyof ServForm, v: string) => { setSujo(true); setServs((l) => l.map((s) => (s.k === k ? { ...s, [campo]: v } : s))); };
@@ -118,11 +139,12 @@ export function Editor({ id, clienteId }: { id?: string; clienteId?: string }) {
     if (!cliente.trim()) er.cliente = 'Digite o nome do cliente.';
     if (!telefoneValido(tel)) er.tel = 'Telefone com DDD, só números.';
     pecas.forEach((p) => {
-      const c = lerNumero(p.comp), l = lerNumero(p.larg), q = lerNumero(p.qtd);
-      const un = unDe(p.pedra_id);
+      const c = paraCm(p.comp, un), l = paraCm(p.larg, un), q = lerNumero(p.qtd);
+      const tipo = unDe(p.pedra_id);
+      const max = un === 'm' ? 'Até 20 m.' : 'Até 2000 cm.';
       if (!p.pedra_id) er[`p${p.k}pedra`] = `Escolha ${g(vc, 'o', 'a')} ${vc.material.toLowerCase()}.`;
-      if (un !== 'un' && !(c > 0 && c <= 2000)) er[`p${p.k}comp`] = p.comp.trim() ? 'Até 2000 cm.' : 'Obrigatório.';
-      if (un === 'm2' && !(l > 0 && l <= 2000)) er[`p${p.k}larg`] = p.larg.trim() ? 'Até 2000 cm.' : 'Obrigatório.';
+      if (tipo !== 'un' && !(c > 0 && c <= 2000)) er[`p${p.k}comp`] = p.comp.trim() ? max : 'Obrigatório.';
+      if (tipo === 'm2' && !(l > 0 && l <= 2000)) er[`p${p.k}larg`] = p.larg.trim() ? max : 'Obrigatório.';
       if (!(q > 0 && q <= 10000)) er[`p${p.k}qtd`] = 'Qtd. inválida.';
       if (p.peca === 'Outra peça' && !p.livre.trim()) er[`p${p.k}livre`] = 'Diga qual é a peça.';
     });
@@ -137,6 +159,18 @@ export function Editor({ id, clienteId }: { id?: string; clienteId?: string }) {
     if (!(v >= 1 && v <= 90)) er.validade = 'De 1 a 90 dias.';
     setErros(er);
     if (Object.keys(er).length) { avisar('Confira os campos marcados.', true); return; }
+
+    const duvida = pecas.find((p) => duvidas(p).length);
+    if (duvida) {
+      setMedindo(null);
+      avisar('Confira a medida antes de salvar.', true);
+      setTimeout(() => {
+        const el = document.getElementById(`med-${duvida.k}`);
+        el?.scrollIntoView({ block: 'center' });
+        el?.querySelector('button')?.focus({ preventScroll: true });
+      }, 60);
+      return;
+    }
 
     const dados = {
       id: id ?? '',
@@ -154,8 +188,8 @@ export function Editor({ id, clienteId }: { id?: string; clienteId?: string }) {
         ...pecas.map((p) => ({
           tipo: 'peca', descricao: (p.peca === OUTRA_PECA ? p.livre.trim() : p.peca).slice(0, 120),
           pedra_id: p.pedra_id,
-          comprimento_cm: unDe(p.pedra_id) === 'un' ? '' : lerNumero(p.comp),
-          largura_cm: unDe(p.pedra_id) === 'm2' ? lerNumero(p.larg) : '',
+          comprimento_cm: unDe(p.pedra_id) === 'un' ? '' : paraCm(p.comp, un),
+          largura_cm: unDe(p.pedra_id) === 'm2' ? paraCm(p.larg, un) : '',
           quantidade: lerNumero(p.qtd),
         })),
         ...servs.map((s) => ({
@@ -219,7 +253,10 @@ export function Editor({ id, clienteId }: { id?: string; clienteId?: string }) {
       <section className="secao entrar-2" aria-labelledby="t-pecas">
         <div className="secao-cab">
           <h2 className="rotulo" id="t-pecas">Peças e {vc.materiais.toLowerCase()}</h2>
-          <span className="sub" style={{ color: 'var(--ink-3)', fontSize: '0.8125rem' }}>Medidas em cm</span>
+          <div className="un-medida" role="radiogroup" aria-label="Medidas em">
+            <span aria-hidden="true">Medidas em</span>
+            {(['cm', 'm'] as UnMedida[]).map((u) => <button key={u} type="button" role="radio" aria-checked={un === u} aria-label={u === 'm' ? 'metros' : 'centímetros'} onClick={() => trocarUnidade(u)}>{u}</button>)}
+          </div>
         </div>
         {pecas.map((p, i) => (
           <div key={p.k} className="cartao item-cartao">
@@ -247,13 +284,29 @@ export function Editor({ id, clienteId }: { id?: string; clienteId?: string }) {
               <Campo rotulo="Qual peça?" value={p.livre} onChange={(e) => mudarPeca(p.k, 'livre', e.target.value)} erro={erros[`p${p.k}livre`]} maxLength={120} />
             )}
             {(() => {
-              const un = unDe(p.pedra_id);
+              const tipo = unDe(p.pedra_id);
+              const duv = duvidas(p);
               return (
-                <div className={un === 'm2' ? 'grade-3' : un === 'ml' ? 'grade-2' : 'grade-1'}>
-                  {un !== 'un' && <Campo rotulo={un === 'ml' ? 'Compr. (cm)' : 'Compr.'} inputMode="decimal" value={p.comp} onChange={(e) => mudarPeca(p.k, 'comp', e.target.value)} erro={erros[`p${p.k}comp`]} placeholder="200" maxLength={8} />}
-                  {un === 'm2' && <Campo rotulo="Largura" inputMode="decimal" value={p.larg} onChange={(e) => mudarPeca(p.k, 'larg', e.target.value)} erro={erros[`p${p.k}larg`]} placeholder="60" maxLength={8} />}
-                  <Campo rotulo={un === 'un' ? 'Quantidade' : 'Qtd.'} inputMode="decimal" value={p.qtd} onChange={(e) => mudarPeca(p.k, 'qtd', e.target.value)} erro={erros[`p${p.k}qtd`]} maxLength={6} />
+                <>
+                <div className={tipo === 'm2' ? 'grade-3' : tipo === 'ml' ? 'grade-2' : 'grade-1'} onFocus={() => { clearTimeout(relogio.current); setMedindo(p.k); }} onBlur={() => { clearTimeout(relogio.current); relogio.current = setTimeout(() => setMedindo(null), 250); }}>
+                  {tipo !== 'un' && <Campo rotulo={`Compr. (${un})`} inputMode="decimal" value={p.comp} onChange={(e) => mudarPeca(p.k, 'comp', e.target.value)} erro={erros[`p${p.k}comp`]} placeholder={un === 'm' ? '2,00' : '200'} maxLength={8} />}
+                  {tipo === 'm2' && <Campo rotulo={`Larg. (${un})`} inputMode="decimal" value={p.larg} onChange={(e) => mudarPeca(p.k, 'larg', e.target.value)} erro={erros[`p${p.k}larg`]} placeholder={un === 'm' ? '0,60' : '60'} maxLength={8} />}
+                  <Campo rotulo={tipo === 'un' ? 'Quantidade' : 'Qtd.'} inputMode="decimal" value={p.qtd} onChange={(e) => mudarPeca(p.k, 'qtd', e.target.value)} erro={erros[`p${p.k}qtd`]} maxLength={6} />
                 </div>
+                {duv.length > 0 && medindo !== p.k && (() => {
+                  const outra: UnMedida = un === 'm' ? 'cm' : 'm';
+                  const lista = (u: UnMedida) => duv.map((d) => legivel(p[d], u)).join(' × ');
+                  return (
+                    <div className="medida-duvida" id={`med-${p.k}`} role="alert">
+                      <p>Você colocou <strong>{lista(un)}</strong>. Quis dizer <strong>{lista(outra)}</strong>?</p>
+                      <div>
+                        <button type="button" className="btn btn-primario btn-pequeno" onClick={() => corrigirPeca(p.k)}>Sim, corrigir</button>
+                        <button type="button" className="btn btn-fantasma btn-pequeno" onClick={() => setMedidaOk((s) => new Set(s).add(`${p.k}:${p.comp}:${p.larg}`))}>Não, é {un} mesmo</button>
+                      </div>
+                    </div>
+                  );
+                })()}
+                </>
               );
             })()}
             <div className="item-calc" aria-live="polite">

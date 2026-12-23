@@ -699,3 +699,27 @@ select.entrada { appearance: none; background-image: url("data:image/svg+xml,%3C
   .aj-salvar { display: flex; align-items: center; gap: 16px; text-align: left; }
   .aj-links { justify-content: flex-start; margin: 20px 0 0; }
 }
+
+/* ===================== Medida em cm ou m ===================== */
+.un-medida { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border-radius: var(--r); background: var(--muted); font-size: 0.875rem; }
+.un-medida span { padding: 0 8px; color: var(--ink-2); }
+.un-medida button { position: relative; min-width: 46px; min-height: 38px; border: 0; border-radius: 9px; background: transparent; color: var(--ink-2); font: inherit; font-weight: 600; cursor: pointer; touch-action: manipulation; }
+.un-medida button::after { content: ''; position: absolute; inset: -4px 0; }
+.un-medida button[aria-checked='true'] { background: var(--surface); color: var(--ink); box-shadow: var(--sombra); }
+.medida-duvida { display: grid; gap: 10px; padding: 14px; border-radius: var(--r); background: var(--warn-bg); color: var(--ink); font-size: 0.9375rem; }
+.medida-duvida > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.medida-duvida .btn { min-height: 44px; }
+
+/* ===================== Convite para guardar o VEIO no celular ===================== */
+.convite-tela { display: grid; grid-template-columns: 48px 1fr; gap: 14px; margin-top: 16px; padding: 18px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); }
+.convite-tela img { border-radius: 12px; }
+.convite-txt { display: grid; gap: 4px; }
+.convite-txt h2 { font-size: 1.0625rem; }
+.convite-txt p { color: var(--ink-2); font-size: 0.9375rem; line-height: 1.45; }
+.convite-acoes { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+.convite-acoes .btn { min-height: 44px; }
+.convite-topo > * { margin: 0 0 16px; }
+@media (max-width: 360px) {
+  .un-medida span { display: none; }
+  .item-cartao .grade-3 { grid-template-columns: 1fr 1fr 0.55fr; }
+}

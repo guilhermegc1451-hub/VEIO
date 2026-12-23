@@ -5,7 +5,7 @@ import { irPara } from '../lib/rota';
 import { pixelCadastro } from '../lib/pixel';
 import { RAMOS, ramoEscolhido, type Ramo } from '../lib/ramos';
 import { TURNSTILE_SITEKEY, Turnstile, type TurnstileRef } from '../components/Turnstile';
-import { avaliarSenha, emailValido } from '../lib/formato';
+import { avaliarSenha, emailValido, soDigitos, telefoneValido } from '../lib/formato';
 import { Botao, Campo, CampoSenha } from '../components/UI';
 import { IcAlerta, IcEmail, IcOk } from '../components/Icones';
 import { Veios } from '../components/Veios';
@@ -18,6 +18,7 @@ export function Auth({ recuperacao, aoTrocarSenha, aviso = '', inicial = 'entrar
   const [senha, setSenha] = useState('');
   const [senha2, setSenha2] = useState('');
   const [empresa, setEmpresa] = useState('');
+  const [zap, setZap] = useState('');
   const [ramo, setRamo] = useState<Ramo | ''>(ramoEscolhido);
   const [captcha, setCaptcha] = useState<string | null>(null);
   const [carregandoGoogle, setCarregandoGoogle] = useState(false);
@@ -61,6 +62,7 @@ export function Auth({ recuperacao, aoTrocarSenha, aviso = '', inicial = 'entrar
     }
     if (modo === 'criar' && empresa.trim().length < 2) er.empresa = 'Digite o nome da empresa.';
     if (modo === 'criar' && !ramo) er.ramo = 'Escolha o ramo da empresa.';
+    if (modo === 'criar' && !telefoneValido(zap)) er.zap = 'Confira o número, com DDD.';
     setErros(er);
     if (Object.keys(er).length) return;
     if (espera > 0) return;
@@ -82,7 +84,7 @@ export function Auth({ recuperacao, aoTrocarSenha, aviso = '', inicial = 'entrar
         const { data, error } = await supabase.auth.signUp({
           email: email.trim(),
           password: senha,
-          options: { data: { empresa: empresa.trim().slice(0, 120), ramo }, emailRedirectTo: location.origin, captchaToken },
+          options: { data: { empresa: empresa.trim().slice(0, 120), ramo, ...(soDigitos(zap) ? { telefone: soDigitos(zap) } : {}) }, emailRedirectTo: location.origin, captchaToken },
         });
         if (error) throw error;
         pixelCadastro();
@@ -164,6 +166,9 @@ export function Auth({ recuperacao, aoTrocarSenha, aviso = '', inicial = 'entrar
                 )}
                 {modo !== 'nova-senha' && (
                   <Campo rotulo="E-mail" type="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} erro={erros.email} autoComplete="email" maxLength={254} placeholder="voce@email.com" />
+                )}
+                {modo === 'criar' && (
+                  <Campo rotulo="WhatsApp (opcional)" type="tel" inputMode="tel" value={zap} onChange={(e) => setZap(e.target.value)} erro={erros.zap} autoComplete="tel-national" maxLength={20} placeholder="(11) 99999-9999" ajuda="Sai no seu orçamento, e a gente pode te chamar para ajudar no começo." />
                 )}
                 {modo !== 'esqueci' && (
                   <CampoSenha

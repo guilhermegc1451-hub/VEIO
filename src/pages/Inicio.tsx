@@ -7,6 +7,7 @@ import { LIMITE_GRATIS, mesAtual, situacao } from '../lib/planos';
 import { g, vocab } from '../lib/ramos';
 import { listarAcompanhamento } from '../lib/acompanhamento';
 import { Vazio } from '../components/UI';
+import { ConviteTela } from '../components/ConviteTela';
 import { Veios } from '../components/Veios';
 import { LinhaOrcamento } from '../components/LinhaOrcamento';
 import { IcCheckCirc, IcClientes, IcMais, IcPedras, IcServicos } from '../components/Icones';
@@ -105,6 +106,7 @@ export function Inicio() {
         </div>
       ) : (
         <>
+        <div className="convite-topo"><ConviteTela /></div>
         <div className="inicio">
         <div className="inicio-main">
           <section className="heroi entrar-2 in-heroi" aria-label="Resumo do mês">
@@ -199,6 +201,7 @@ export function Inicio() {
         </>
       )}
 
+      {semCatalogo && <ConviteTela />}
       {admin && sugestoesNovas > 0 && (
         <button className="uso-gratis entrar-4" onClick={() => irPara('/sugestoes')}>
           <div><strong>{sugestoesNovas} {sugestoesNovas === 1 ? 'sugestão nova' : 'sugestões novas'}</strong><span>Clientes mandaram ideias para o VEIO</span></div>

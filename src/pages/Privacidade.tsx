@@ -16,7 +16,7 @@ export function Privacidade() {
       <section>
         <h2>Dados que guardamos</h2>
         <ul>
-          <li><strong>Sua conta:</strong> e-mail, senha (guardada criptografada, nunca em texto) e nome e ramo da empresa.</li>
+          <li><strong>Sua conta:</strong> e-mail, senha (guardada criptografada, nunca em texto) nome e ramo da empresa e o WhatsApp, se você informar.</li>
           <li><strong>O que você cadastra:</strong> materiais, serviços, orçamentos, clientes, pagamentos, fotos da obra e a logo.</li>
           <li><strong>Assinatura:</strong> plano e identificação do cliente na Stripe. Os dados do cartão ficam só na Stripe; o VEIO não vê nem guarda.</li>
         </ul>
@@ -27,6 +27,7 @@ export function Privacidade() {
         <h2>Para que usamos</h2>
         <ul>
           <li>Fazer o sistema funcionar: login, orçamentos, PDF e link de aprovação.</li>
+          <li>Falar com você pelo e-mail ou WhatsApp da conta para ajudar a usar o VEIO. É só pedir para não receber mais.</li>
           <li>Liberar e cobrar o plano escolhido.</li>
           <li>Segurança: impedir acesso de outras contas aos seus dados.</li>
         </ul>

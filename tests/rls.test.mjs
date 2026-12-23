@@ -16,7 +16,7 @@ await db.exec(`
   grant usage on schema public, auth to anon, authenticated;
   grant execute on function auth.uid() to anon, authenticated;
 `);
-for (const f of ['001_veio_schema.sql', '002_funcoes_privadas.sql', '003_ferramentas.sql', '005_planos.sql', '006_excluir_conta.sql', '007_reembolso.sql', '008_ramos.sql', '009_sugestoes.sql', '010_acompanhamento.sql', '011_negociar.sql', '012_webhook_produtos.sql', '013_assinatura_pix.sql', '014_stripe_teste.sql', '015_negociar_obs.sql', '016_boleto_folga.sql'])
+for (const f of ['001_veio_schema.sql', '002_funcoes_privadas.sql', '003_ferramentas.sql', '005_planos.sql', '006_excluir_conta.sql', '007_reembolso.sql', '008_ramos.sql', '009_sugestoes.sql', '010_acompanhamento.sql', '011_negociar.sql', '012_webhook_produtos.sql', '013_assinatura_pix.sql', '014_stripe_teste.sql', '015_negociar_obs.sql', '016_boleto_folga.sql', '017_telefone_cadastro.sql'])
   await db.exec(readFileSync(new URL('../supabase/migrations/' + f, import.meta.url), 'utf8'));
 
 const A = '11111111-1111-1111-1111-111111111111';
@@ -216,6 +216,15 @@ await db.query("update empresas set plano = 'mensal', stripe_subscription_id = '
 ok(await stripe('evt_t6', 'customer.subscription.deleted', { id: 'sub_b2' }, true) === 'sem_empresa', 'Cancelamento de teste não mexe em empresa comum');
 ok(await stripe('evt_t5', 'customer.subscription.deleted', { id: 'sub_t' }, true) === 'cancelado', 'Cancelamento de teste é aplicado no admin');
 ok((await db.query('select plano from empresas where id = $1', [idB])).rows[0].plano === 'mensal' && (await db.query('select plano from empresas where id = $1', [idAdm])).rows[0].plano === 'gratis', 'Cancelamento de teste só mexe na empresa do admin');
+
+// ===== 017: WhatsApp no cadastro =====
+const telDe = async (u, meta) => {
+  await db.query('insert into auth.users (id, raw_user_meta_data) values ($1, $2)', [u, JSON.stringify(meta)]);
+  return (await db.query('select e.telefone from empresas e join membros m on m.empresa_id = e.id where m.user_id = $1', [u])).rows[0];
+};
+ok((await telDe('66666666-6666-6666-6666-666666666661', { empresa: 'Com zap', telefone: '11999998888' })).telefone === '11999998888', 'Cadastro guarda o WhatsApp');
+ok((await telDe('66666666-6666-6666-6666-666666666662', { empresa: 'Zap ruim', telefone: "1'; drop table x" })).telefone === null, 'WhatsApp inválido é ignorado e a conta nasce');
+ok((await telDe('66666666-6666-6666-6666-666666666663', { empresa: 'Sem zap' })).telefone === null, 'WhatsApp é opcional');
 
 // ===== 016: boleto no Mensal =====
 await db.query("update empresas set plano = 'gratis', plano_ate = null, stripe_subscription_id = null, stripe_customer_id = null where id = $1", [idB]);
