@@ -56,7 +56,7 @@ export function FolhaSuporte({ fechar }: { fechar: () => void }) {
     <Folha titulo="Ajuda" fechar={fechar}>
       <div className="sup">
         <div className={`sup-lista${conversa && msgs.length === 0 && !enviando ? ' curta' : ''}`} data-foco ref={lista} role="log" aria-label="Conversa" tabIndex={0}>
-          <div className="sup-msg ia"><p>Oi! Sou a assistente virtual do VEIO. Me conta o que você quer fazer. Se eu não souber, chamo o Guilherme, que criou o VEIO.</p></div>
+          <div className="sup-msg ia"><p>Oi! Sou a assistente virtual do VEIO. Me conta o que você quer fazer.</p></div>
           {msgs.map((m) => m.autor === 'sistema' ? <p key={m.id} className="sup-nota">{m.texto}</p> : (
             <div key={m.id} className={`sup-msg ${m.autor}`}>
               {m.autor === 'dono' && <strong>Guilherme, do VEIO</strong>}
