@@ -87,7 +87,7 @@ export function Auth({ recuperacao, aoTrocarSenha, aviso = '', inicial = 'entrar
           throw error;
         }
       } else if (modo === 'criar') {
-        const levar = guardado && JSON.stringify(guardado).length <= 3000 ? { orcamento: guardado } : {};
+        const levar = guardado && JSON.stringify(guardado).length <= 1800 ? { orcamento: guardado } : {};
         const { data, error } = await supabase.auth.signUp({
           email: email.trim(),
           password: senha,
