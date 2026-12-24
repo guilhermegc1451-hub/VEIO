@@ -16,7 +16,6 @@ export const supabase = createClient(SUPABASE_URL ?? 'https://invalido.supabase.
 
 export const urlLogo = (path: string | null | undefined) =>
   path && SUPABASE_URL ? `${SUPABASE_URL}/storage/v1/object/public/logos/${path.split('/').map(encodeURIComponent).join('/')}` : null;
-export const linkPublico = (token: string) => `${location.origin}/o/${token}`;
 
 export type Unidade = 'm' | 'un' | 'm2';
 export type Status = 'rascunho' | 'enviado' | 'aprovado' | 'producao' | 'instalado' | 'recusado';
@@ -24,7 +23,7 @@ export type Status = 'rascunho' | 'enviado' | 'aprovado' | 'producao' | 'instala
 export interface Empresa {
   id: string; nome: string; telefone: string | null; cidade: string | null; documento: string | null;
   validade_dias: number; plano: 'teste' | 'gratis' | 'mensal' | 'vitalicio' | 'basico' | 'pro' | 'bloqueado'; teste_ate: string; plano_ate: string | null; ramo: string; link_avaliacao: string | null; chave_pix: string | null; tipo_pix: 'cpf' | 'cnpj' | 'celular' | 'email' | 'aleatoria' | null;
-  logo_path: string | null; cond_pagamento: string | null; prazo_entrega: string | null; garantia: string | null;
+  logo_path: string | null; cond_pagamento: string | null; prazo_entrega: string | null; garantia: string | null; link: string;
 }
 export interface Pedra { id: string; empresa_id: string; nome: string; tipo: string; unidade: 'm2' | 'ml' | 'un'; preco_m2: number; ativo: boolean }
 export interface Servico { id: string; empresa_id: string; nome: string; unidade: Unidade; preco: number; ativo: boolean }
@@ -33,7 +32,7 @@ export interface Orcamento {
   id: string; empresa_id: string; numero: number; cliente_id: string | null; cliente_nome: string; cliente_telefone: string | null;
   status: Status; observacoes: string | null; desconto: number; subtotal: number; total: number; validade_dias: number;
   criado_em: string; atualizado_em: string; cond_pagamento: string | null; prazo_entrega: string | null; garantia: string | null;
-  token_publico: string; visto_em: string | null; aprovado_em: string | null; aprovado_por: string | null;
+  token_publico: string; link_nome: string; link_codigo: string; visto_em: string | null; aprovado_em: string | null; aprovado_por: string | null;
   lembrete_em?: string | null; cobranca_em?: string | null; avaliacao_em?: string | null;
   negociar_em?: string | null; negociar_motivo?: 'valor' | 'pagamento' | 'prazo' | 'itens' | null; negociar_obs?: string | null;
 }
@@ -52,7 +51,7 @@ export interface Item {
 export interface Pagamento { id: string; orcamento_id: string; valor: number; forma: string; pago_em: string; observacao: string | null }
 
 export const CAMPOS_ORC =
-  'id, empresa_id, numero, cliente_id, cliente_nome, cliente_telefone, status, observacoes, desconto, subtotal, total, validade_dias, criado_em, atualizado_em, cond_pagamento, prazo_entrega, garantia, token_publico, visto_em, aprovado_em, aprovado_por, lembrete_em, cobranca_em, avaliacao_em, negociar_em, negociar_motivo, negociar_obs';
+  'id, empresa_id, numero, cliente_id, cliente_nome, cliente_telefone, status, observacoes, desconto, subtotal, total, validade_dias, criado_em, atualizado_em, cond_pagamento, prazo_entrega, garantia, token_publico, link_nome, link_codigo, visto_em, aprovado_em, aprovado_por, lembrete_em, cobranca_em, avaliacao_em, negociar_em, negociar_motivo, negociar_obs';
 
 /** Busca todas as linhas, de 1000 em 1000 (o banco devolve no máximo 1000 por vez). A consulta precisa ter ordem fixa. */
 export async function buscarTudo<T>(pagina: (de: number, ate: number) => PromiseLike<{ data: unknown; error: unknown }>): Promise<{ data: T[]; error: unknown }> {
@@ -84,6 +83,10 @@ export function mensagemErro(e: unknown): string {
     [/ASSINATURA_INVALIDA/, 'Não foi possível ler a assinatura. Limpe e assine de novo.'],
     [/MOTIVO_INVALIDO/, 'Escolha o que você quer negociar.'],
     [/MEDIDA_INVALIDA/, 'Confira as medidas das peças.'],
+    [/LINK_EM_USO/, 'Esse nome já é de outra empresa. Tente com a cidade no fim.'],
+    [/LINK_PROIBIDO/, 'Esse nome não pode ser usado no link. Escolha outro.'],
+    [/LINK_CURTO/, 'Use pelo menos 3 letras ou números.'],
+    [/LINK_MUITAS_TROCAS/, 'Você já trocou o link muitas vezes. Fale com o suporte.'],
     [/PLANO_EXPIRADO/, 'Esta conta está bloqueada. Fale com o suporte do VEIO.'],
     [/VENCIDO/, 'Este orçamento passou da validade. Fale com a empresa para atualizar.'],
     [/JA_RESPONDIDO/, 'Este orçamento já foi respondido.'],

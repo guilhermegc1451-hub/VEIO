@@ -78,26 +78,5 @@ export function inicioDoMes(agora = new Date()) {
 export const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 export const mesAtual = () => MESES[Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', month: 'numeric' }).format(new Date())) - 1];
 
-// ---------- Frequência do card de assinatura ----------
-// Pelo menos 5 vezes por dia para quem não paga: intervalo de 10 min até a 5ª vez, depois a cada 90 min.
-const CHAVE = 'veio:cartao-plano';
-const hoje = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
-
-function ler(): { dia: string; vezes: number; ultimo: number } {
-  try {
-    const v = JSON.parse(localStorage.getItem(CHAVE) ?? '');
-    if (v && v.dia === hoje()) return { dia: v.dia, vezes: Number(v.vezes) || 0, ultimo: Number(v.ultimo) || 0 };
-  } catch { /* sem armazenamento */ }
-  return { dia: hoje(), vezes: 0, ultimo: 0 };
-}
-
-export function cartaoNaVez(agora = Date.now()) {
-  const e = ler();
-  const intervalo = e.vezes < 5 ? 10 * 60_000 : 90 * 60_000;
-  return agora - e.ultimo >= intervalo;
-}
-
-export function cartaoMostrado() {
-  const e = ler();
-  try { localStorage.setItem(CHAVE, JSON.stringify({ dia: e.dia, vezes: e.vezes + 1, ultimo: Date.now() })); } catch { /* ignora */ }
-}
+const NOMES = { vitalicio: 'Plano Vitalício', mensal: 'Plano Mensal', gratis: 'Plano Grátis', bloqueado: 'Conta bloqueada' };
+export const nomeDoPlano = (s: Situacao) => (s.tipo === 'teste' ? `Teste grátis, ${s.diasTeste === 1 ? 'último dia' : `faltam ${s.diasTeste} dias`}` : NOMES[s.tipo]);

@@ -2,9 +2,8 @@ import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNo
 import { supabase, urlLogo } from '../lib/supabase';
 import { irPara, lerTela, useRota } from '../lib/rota';
 import { DadosProvider, iniciais, planoAtivo, useDados } from '../lib/dados';
-import { LANCAMENTO, LIMITE_GRATIS, PRECO, cartaoMostrado, emLancamento, reais, cartaoNaVez, mesAtual, situacao } from '../lib/planos';
-import { useTema } from '../lib/tema';
-import { IcAjuda, IcAjustes, IcCheckCirc, IcClientes, IcInicio, IcLua, IcMais, IcOrcamentos, IcPedras, IcSol } from '../components/Icones';
+import { LIMITE_GRATIS, mesAtual, nomeDoPlano, situacao } from '../lib/planos';
+import { IcAjuda, IcAjustes, IcCheckCirc, IcClientes, IcInicio, IcMais, IcOrcamentos, IcPedras } from '../components/Icones';
 import { Inicio } from './Inicio';
 import { Orcamentos } from './Orcamentos';
 import { Editor } from './Editor';
@@ -13,7 +12,7 @@ import { Clientes, ClienteDetalhe } from './Clientes';
 import { Catalogo } from './Catalogo';
 import { Ajustes } from './Ajustes';
 import { Planos } from './Planos';
-import { cookiesRespondido } from '../components/AvisoCookies';
+import { MenuCelular } from '../components/MenuCelular';
 import { Lateral, useComputador, type ItemMenu } from '../components/Lateral';
 import { CartaoAssinar } from '../components/CartaoAssinar';
 import { FolhaSugestao } from '../components/Sugestao';
@@ -45,19 +44,13 @@ function Link({ href, children, ...rest }: { href: string; children: ReactNode; 
   return <a href={href} onClick={clicar} {...rest}>{children}</a>;
 }
 
-function BotaoTema() {
-  const { efetivo, alternar } = useTema();
-  return (
-    <button className="btn-icone" onClick={alternar} aria-label={efetivo === 'escuro' ? 'Usar tema claro' : 'Usar tema escuro'}>
-      {efetivo === 'escuro' ? <IcSol /> : <IcLua />}
-    </button>
-  );
-}
+// No celular, só as três telas mais usadas ficam embaixo. O resto está no Menu.
+const BAIXO = ['/clientes', '/inicio', '/orcamentos'];
 
 function Painel() {
   const caminho = useRota();
   const tela = lerTela(caminho);
-  const { empresa, pedras, servicos, carregando, erro, recarregar, usoMes, jaFez, jaMandou } = useDados();
+  const { empresa, pedras, servicos, carregando, erro, recarregar, usoMes, jaFez } = useDados();
   const avisar = useAviso();
   // Traz o orçamento que a pessoa montou antes de criar a conta (deste aparelho ou guardado no cadastro).
   const [trazendo, setTrazendo] = useState(false);
@@ -78,7 +71,6 @@ function Painel() {
           const id = await importarRascunho(r, empresa, pedras, servicos);
           await supabase.auth.updateUser({ data: { orcamento: null, orcamento_ok: r.id } });
           await recarregar();
-          cartaoMostrado(); // o convite para assinar espera: a pessoa ainda vai mandar o primeiro orçamento
           irPara(`/orcamentos/${id}`, true);
           avisar('Seu orçamento está pronto. Agora é só mandar.');
         } catch {
@@ -96,11 +88,8 @@ function Painel() {
   }, [carregando, erro, empresa, pedras, servicos, recarregar, avisar, jaFez]);
   const sit = situacao(empresa);
   const ativo = planoAtivo(empresa);
-  const [cartao, setCartao] = useState<null | 'lembrete' | 'limite'>(null);
+  const [cartao, setCartao] = useState<null | 'limite'>(null);
   const fecharCartao = useCallback(() => setCartao(null), []);
-  // Aviso do fim do preço de lançamento: volta 2 dias depois de fechado.
-  const [lancFechado, setLancFechado] = useState(() => { try { return Date.now() < Number(localStorage.getItem('veio:lancamento') || 0); } catch { return false; } });
-  const fecharLanc = () => { try { localStorage.setItem('veio:lancamento', String(Date.now() + 2 * 86_400_000)); } catch { /* ignora */ } setLancFechado(true); };
   const [sugestao, setSugestao] = useState(false);
   const fecharSugestao = useCallback(() => setSugestao(false), []);
   useEffect(() => {
@@ -112,26 +101,8 @@ function Painel() {
   const fecharAjuda = useCallback(() => setAjuda(false), []);
   const respostas = useSuporteNovas(ajuda);
   const computador = useComputador();
+  const [menu, setMenu] = useState(false);
   const naoPaga = !!empresa && !sit.pago && sit.tipo !== 'bloqueado';
-  // No teste, preço e convite para assinar esperam a pessoa mandar o primeiro orçamento (ou faltarem 5 dias).
-  const oferecer = naoPaga && (jaMandou || sit.tipo !== 'teste' || (sit.diasTeste ?? 0) <= 5);
-
-  // Card de assinatura: pelo menos 5 vezes por dia para quem não paga.
-  // Não aparece no meio de um orçamento sendo digitado, na tela de planos nem antes do aviso de cookies.
-  useEffect(() => {
-    if (!oferecer) return;
-    const verificar = () => {
-      if (document.visibilityState !== 'visible' || !cookiesRespondido()) return;
-      const t = lerTela(location.pathname).nome;
-      if (t === 'novo' || t === 'editar' || t === 'planos') return;
-      if (cartaoNaVez()) { cartaoMostrado(); setCartao((c) => c ?? 'lembrete'); }
-    };
-    const primeira = setTimeout(verificar, 1800);
-    const relogio = setInterval(verificar, 60_000);
-    document.addEventListener('visibilitychange', verificar);
-    window.addEventListener('veio:cookies', verificar);
-    return () => { clearTimeout(primeira); clearInterval(relogio); document.removeEventListener('visibilitychange', verificar); window.removeEventListener('veio:cookies', verificar); };
-  }, [oferecer, caminho]);
 
   // Bateu no limite do grátis em qualquer tela: abre o card na hora.
   useEffect(() => {
@@ -182,7 +153,7 @@ function Painel() {
             <button className="btn-ajuda" onClick={() => setAjuda(true)} aria-label={respostas ? `Ajuda, ${respostas} ${respostas === 1 ? 'resposta nova' : 'respostas novas'}` : 'Ajuda'}>
               <IcAjuda />Ajuda{respostas > 0 && <b aria-hidden="true">{respostas}</b>}
             </button>
-            <BotaoTema />
+            <button className="btn-menu" onClick={() => setMenu(true)} aria-haspopup="dialog">Menu</button>
           </div>
         </header>
         <main className="conteudo" key={tela.nome === 'ajustes' ? 'ajustes' : caminho} data-tela={tela.nome}>
@@ -191,12 +162,6 @@ function Painel() {
           )}
           {empresa && sit.tipo === 'teste' && sit.diasTeste !== null && sit.diasTeste <= 5 && tela.nome !== 'planos' && (
             <div className="faixa-plano" role="status"><span>Faltam {sit.diasTeste} {sit.diasTeste === 1 ? 'dia' : 'dias'} do seu teste sem limite.</span><button onClick={() => irPara('/planos')}>Ver planos</button></div>
-          )}
-          {oferecer && emLancamento() && !lancFechado && tela.nome === 'inicio' && (
-            <div className="lanc-aviso" role="status">
-              <p><strong>O preço de lançamento acaba em {LANCAMENTO.ate}.</strong> Assine até lá: {reais(LANCAMENTO.mensal)}/mês nos {LANCAMENTO.meses} primeiros meses (depois {reais(PRECO.mensal)}) ou {reais(LANCAMENTO.vitalicio)} uma vez só (depois {reais(PRECO.vitalicio)}).</p>
-              <div><button className="btn btn-primario btn-pequeno" onClick={() => irPara('/planos')}>Ver planos</button><button className="btn btn-fantasma btn-pequeno" onClick={fecharLanc}>Agora não</button></div>
-            </div>
           )}
           {empresa && sit.tipo === 'bloqueado' && (
             <div className="faixa-plano" role="status"><span>Conta bloqueada. Seus orçamentos continuam salvos.</span><a href={`https://wa.me/${WHATSAPP_VENDAS}`} target="_blank" rel="noopener noreferrer">Falar com o suporte</a></div>
@@ -208,11 +173,12 @@ function Painel() {
       {comFab && <button className="btn btn-primario fab" onClick={() => irPara('/orcamentos/novo')}><IcMais />Novo orçamento</button>}
 
       {cartao && naoPaga && <CartaoAssinar motivo={cartao} fechar={fecharCartao} />}
+      {menu && !computador && <MenuCelular menu={MENU} telaAtual={tela.nome} empresa={empresa?.nome ?? 'VEIO'} plano={nomeDoPlano(sit)} podeCriar={ativo} respostas={respostas} fechar={() => setMenu(false)} ajuda={() => setAjuda(true)} sugerir={() => setSugestao(true)} />}
       {ajuda && empresa && <FolhaSuporte fechar={fecharAjuda} />}
       {sugestao && empresa && <FolhaSugestao fechar={fecharSugestao} />}
 
       <nav className="nav-baixo" aria-label="Menu">
-        {MENU.filter((m) => !m.soLateral).map((m) => (
+        {BAIXO.map((h) => MENU.find((m) => m.href === h)!).map((m) => (
           <Link key={m.href} href={m.href} aria-current={m.telas.includes(tela.nome) ? 'page' : undefined}><m.Icone />{m.rotulo}</Link>
         ))}
       </nav>

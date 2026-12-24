@@ -4,7 +4,6 @@ import { moeda, numero } from '../lib/formato';
 import { RAMOS, UNIDADES, g, guardarRamo, ramoEscolhido, unidadeCurta, vocab, type Ramo, type UnidadeMaterial } from '../lib/ramos';
 import { useDados } from '../lib/dados';
 import { supabase, mensagemErro } from '../lib/supabase';
-import { cartaoMostrado } from '../lib/planos';
 import { MAX_EXTRAS, MAX_PECAS, apagarRascunho, chaveDentro, guardarRascunho, importarRascunho, lerRascunho, linhaPeca, novoId, totalRascunho, valorExtra, type ExtraR, type PecaR, type Rascunho } from '../lib/rascunho';
 import { Botao, Campo, useAviso } from '../components/UI';
 import { IcCheckCirc, IcLixo, IcMais } from '../components/Icones';
@@ -35,7 +34,6 @@ export function ComecarDentro({ clienteId }: { clienteId?: string }) {
       const mesmo = cliente && r.cliente.trim() === cliente.nome ? cliente : undefined;
       const id = await importarRascunho(r, empresa!, pedras, servicos, mesmo);
       apagarRascunho(chave);
-      cartaoMostrado(); // o convite para assinar espera: a pessoa ainda vai mandar o orçamento
       irPara(`/orcamentos/${id}`, true);
       avisar('Orçamento salvo. Agora é só mandar.');
     } catch (e) { avisar(mensagemErro(e), true); }

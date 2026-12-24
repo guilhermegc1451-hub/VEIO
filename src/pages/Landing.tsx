@@ -285,7 +285,6 @@ export function Landing() {
                 <li><IcOk />Link de aprovação e PDF com sua logo</li>
                 <li><IcOk />Clientes, fotos e pagamentos</li>
                 <li><IcOk />Cartão ou boleto</li>
-                <li><IcOk />Cancele quando quiser</li>
               </ul>
               <a href="/criar" onClick={ir('/criar')} className="btn btn-primario btn-bloco">Começar o teste</a>
             </div>

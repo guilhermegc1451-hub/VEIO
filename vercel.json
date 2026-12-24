@@ -9,6 +9,10 @@
       "destination": "/orcamento.html"
     },
     {
+      "source": "/:empresa([a-z0-9-]{3,40})/:final([a-z0-9-]{1,60}-[a-z0-9]{8})",
+      "destination": "/api/orcamento?empresa=:empresa&final=:final"
+    },
+    {
       "source": "/((?!assets/|.*\\..*).*)",
       "destination": "/index.html"
     }

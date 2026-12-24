@@ -1,4 +1,5 @@
-import { MOTIVOS_NEGOCIAR, linkPublico, type Empresa, type Orcamento } from './supabase';
+import { MOTIVOS_NEGOCIAR, type Empresa, type Orcamento } from './supabase';
+import { linkCliente } from './link';
 import { moeda } from './formato';
 import { pixCopiaECola } from './pix';
 
@@ -52,7 +53,7 @@ export function mensagemAcomp(it: ItemAcomp, empresa: Empresa) {
     const corpo = o.visto_em
       ? `Vi que você abriu o orçamento nº ${o.numero}. Ficou alguma dúvida? Se quiser, ajusto alguma coisa.`
       : `Te mandei o orçamento nº ${o.numero}, conseguiu dar uma olhada?`;
-    return `${oi} ${corpo}${vencido ? ' Se precisar, atualizo os valores.' : ''}\n\n${linkPublico(o.token_publico)}`;
+    return `${oi} ${corpo}${vencido ? ' Se precisar, atualizo os valores.' : ''}\n\n${linkCliente(empresa, o)}`;
   }
   if (it.tipo === 'cobrar') {
     const cond = o.cond_pagamento ? `\nCombinado: ${o.cond_pagamento}` : '';

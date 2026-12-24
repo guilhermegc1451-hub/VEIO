@@ -4,6 +4,7 @@ import { avaliarSenha, data, formatarTelefone, soDigitos, telefoneValido } from 
 import { useDados } from '../lib/dados';
 import { LIMITE_GRATIS, STRIPE, mesAtual, situacao } from '../lib/planos';
 import { irPara, type SecaoAjustes } from '../lib/rota';
+import { apelido, DOMINIO } from '../lib/link';
 import { RAMOS, type Ramo } from '../lib/ramos';
 import { TIPOS_PIX, normalizarChave, validarChave, type TipoPix } from '../lib/pix';
 import { useTema, type Tema } from '../lib/tema';
@@ -45,6 +46,7 @@ export function Ajustes({ secao }: { secao?: SecaoAjustes }) {
   const [cond, setCond] = useState(empresa?.cond_pagamento ?? '');
   const [prazo, setPrazo] = useState(empresa?.prazo_entrega ?? '');
   const [garantia, setGarantia] = useState(empresa?.garantia ?? '');
+  const [link, setLink] = useState(empresa?.link ?? '');
   const [linkAval, setLinkAval] = useState(empresa?.link_avaliacao ?? '');
   const [tipoPix, setTipoPix] = useState<TipoPix | ''>(empresa?.tipo_pix ?? '');
   const [chavePix, setChavePix] = useState(empresa?.chave_pix ?? '');
@@ -76,7 +78,7 @@ export function Ajustes({ secao }: { secao?: SecaoAjustes }) {
   // O que mudou em cada seção e ainda não foi salvo.
   const igual = (a: string, b?: string | null) => a.trim() === (b ?? '').trim();
   const mudou: Partial<Record<SecaoAjustes, boolean>> = {
-    empresa: !igual(nome, empresa?.nome) || soDigitos(tel) !== soDigitos(empresa?.telefone ?? '') || !igual(cidade, empresa?.cidade) || soDigitos(doc) !== (empresa?.documento ?? '') || ramo !== ((empresa?.ramo as Ramo) ?? 'outro'),
+    empresa: apelido(link) !== (empresa?.link ?? '') || !igual(nome, empresa?.nome) || soDigitos(tel) !== soDigitos(empresa?.telefone ?? '') || !igual(cidade, empresa?.cidade) || soDigitos(doc) !== (empresa?.documento ?? '') || ramo !== ((empresa?.ramo as Ramo) ?? 'outro'),
     orcamentos: validade !== String(empresa?.validade_dias ?? 7) || !igual(cond, empresa?.cond_pagamento) || !igual(prazo, empresa?.prazo_entrega) || !igual(garantia, empresa?.garantia),
     cobranca: tipoPix !== (empresa?.tipo_pix ?? '') || !igual(chavePix, empresa?.chave_pix) || !igual(linkAval, empresa?.link_avaliacao),
   };
@@ -87,8 +89,16 @@ export function Ajustes({ secao }: { secao?: SecaoAjustes }) {
     if (!telefoneValido(tel)) er.tel = 'Telefone com DDD.';
     const d = soDigitos(doc);
     if (d && !(d.length === 11 || d.length === 14)) er.doc = 'CPF (11) ou CNPJ (14 números).';
+    if (apelido(link).length < 3) er.link = 'Use pelo menos 3 letras ou números.';
     setErros(er);
     if (Object.keys(er).length) return;
+    if (apelido(link) !== empresa!.link) {
+      setSalvando('dados');
+      const { data: novo, error } = await supabase.rpc('definir_link_empresa', { p_empresa: empresa!.id, p_link: link });
+      setSalvando('');
+      if (error) { setErros({ link: mensagemErro(error) }); return; }
+      setLink(novo as string);
+    }
     await atualizar({ nome: nome.trim().slice(0, 120), telefone: soDigitos(tel) || null, cidade: cidade.trim().slice(0, 80) || null, documento: d || null, ramo }, 'dados', 'Dados salvos. Eles aparecem no PDF.');
   }
 
@@ -256,6 +266,11 @@ export function Ajustes({ secao }: { secao?: SecaoAjustes }) {
       </div>
       <form className="aj-form" onSubmit={(e) => { e.preventDefault(); salvarDados(); }} noValidate>
         <Campo rotulo="Nome" value={nome} onChange={(e) => setNome(e.target.value)} erro={erros.nome} maxLength={120} autoComplete="organization" />
+        <div className="campo">
+          <label htmlFor="link-emp">Seu link</label>
+          <div className="link-campo"><span>{DOMINIO}/</span><input id="link-emp" className="entrada" value={link} onChange={(e) => setLink(apelido(e.target.value, true))} maxLength={40} autoCapitalize="none" autoCorrect="off" spellCheck={false} aria-invalid={erros.link ? true : undefined} aria-describedby="link-emp-aj" /></div>
+          {erros.link ? <span id="link-emp-aj" className="erro" role="alert"><IcAlerta width={14} height={14} />{erros.link}</span> : <span id="link-emp-aj" className="ajuda">É o endereço que seu cliente vê ao abrir o orçamento. Se trocar, os links já enviados continuam abrindo.</span>}
+        </div>
         <div className="campo">
           <label htmlFor="ramo-emp">Ramo</label>
           <select id="ramo-emp" className="entrada" value={ramo} onChange={(e) => setRamo(e.target.value as Ramo)}>

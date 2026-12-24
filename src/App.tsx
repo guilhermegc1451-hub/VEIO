@@ -2,6 +2,7 @@ import { Suspense, lazy, useEffect, useState } from 'react';
 import type { EmailOtpType, Session } from '@supabase/supabase-js';
 import { configurado, supabase } from './lib/supabase';
 import { irPara, tokenPublico, useRota } from './lib/rota';
+import { lerLinkCliente } from './lib/link';
 import { useTema } from './lib/tema';
 import { Splash } from './components/Splash';
 import { Landing } from './pages/Landing';
@@ -19,6 +20,7 @@ const Auth = lazy(() => baixarAuth().then((m) => ({ default: m.Auth })));
 const Comecar = lazy(() => import('./pages/Comecar').then((m) => ({ default: m.Comecar })));
 const AreaLogada = lazy(baixarPainel);
 const Publico = lazy(() => import('./pages/Publico').then((m) => ({ default: m.Publico })));
+const PublicoPorLink = lazy(() => import('./pages/Publico').then((m) => ({ default: m.PublicoPorLink })));
 const Privacidade = lazy(() => import('./pages/Privacidade').then((m) => ({ default: m.Privacidade })));
 
 // Quem nunca entrou neste aparelho não precisa esperar a abertura: vê a página na hora.
@@ -30,7 +32,8 @@ function visitanteNovo() {
 
 export function App() {
   const caminho = useRota();
-  const token = tokenPublico(caminho);
+  const personalizado = lerLinkCliente(caminho);
+  const token = tokenPublico(caminho) ?? personalizado?.final ?? null;
   const [sessao, setSessao] = useState<Session | null>(null);
   const [novo] = useState(visitanteNovo);
   const [pronto, setPronto] = useState(novo);
@@ -101,7 +104,7 @@ export function App() {
   if (caminho === '/termos') return <Termos />;
   if (caminho === '/reembolso') return <Reembolso />;
   if (caminho === '/instalar') return <Instalar />;
-  if (token) return <Suspense fallback={null}><Publico token={token} /><AvisoCookies /></Suspense>;
+  if (token) return <Suspense fallback={null}>{personalizado ? <PublicoPorLink {...personalizado} /> : <Publico token={token} />}<AvisoCookies /></Suspense>;
 
   return (
     <>

@@ -12,7 +12,7 @@ const BENEFICIOS = [
   'Sem avisos de assinatura no caminho',
 ];
 
-export function CartaoAssinar({ motivo, fechar }: { motivo: 'lembrete' | 'limite'; fechar: () => void }) {
+export function CartaoAssinar({ motivo, fechar }: { motivo: 'limite'; fechar: () => void }) {
   const { empresa, usoMes } = useDados();
   const [tipo, setTipo] = useState<TipoPago>('mensal');
   const [email, setEmail] = useState<string>();
@@ -77,7 +77,7 @@ export function CartaoAssinar({ motivo, fechar }: { motivo: 'lembrete' | 'limite
             <button role="radio" aria-checked={tipo === 'mensal'} className="ca-opcao" onClick={() => setTipo('mensal')}>
               <span className="ca-nome">Mensal</span>
               <span className="ca-preco num">{reais(precoAgora('mensal'))}<small>/mês</small></span>
-              <span className="ca-nota">{lanc ? `Por ${LANCAMENTO.meses} meses. Depois, ${reais(PRECO.mensal)}` : 'Cancele quando quiser'}</span>
+              <span className="ca-nota">{lanc ? `Por ${LANCAMENTO.meses} meses. Depois, ${reais(PRECO.mensal)}` : 'Orçamentos sem limite'}</span>
             </button>
             <button role="radio" aria-checked={tipo === 'vitalicio'} className="ca-opcao" onClick={() => setTipo('vitalicio')}>
               <span className="ca-nome">Vitalício</span>

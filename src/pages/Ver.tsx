@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CAMPOS_ORC, MOTIVOS_NEGOCIAR, linkPublico, mensagemErro, supabase, urlLogo, type Item, type Orcamento, type Pagamento, type Status } from '../lib/supabase';
+import { CAMPOS_ORC, MOTIVOS_NEGOCIAR, mensagemErro, supabase, urlLogo, type Item, type Orcamento, type Pagamento, type Status } from '../lib/supabase';
 import { data, formatarTelefone, lerDinheiro, linkWhatsApp, moeda, numero, STATUS, UNIDADE_CURTA } from '../lib/formato';
 import { irPara } from '../lib/rota';
+import { linkCliente, linkCurto } from '../lib/link';
+import { EditarLink } from '../components/EditarLink';
 import { planoAtivo, useDados } from '../lib/dados';
 import { compartilharOuBaixar, gerarPdf } from '../lib/pdf';
 import { comprimir } from '../lib/imagem';
 import { Botao, Campo, Folha, useAviso } from '../components/UI';
 import { descreverMedida } from '../lib/ramos';
-import { ConviteTela } from '../components/ConviteTela';
 import { IcCamera, IcCheckCirc, IcCopiar, IcDinheiro, IcEditar, IcEnviar, IcLink, IcLixo, IcMais, IcOlho, IcPdf, IcVoltar } from '../components/Icones';
 
 const ORDEM: Status[] = ['rascunho', 'enviado', 'aprovado', 'producao', 'instalado', 'recusado'];
@@ -81,7 +82,8 @@ export function Ver({ id }: { id: string }) {
   }
 
 
-  const link = orc ? linkPublico(orc.token_publico) : '';
+  const link = orc && empresa ? linkCliente(empresa, orc) : '';
+  const [editarLink, setEditarLink] = useState(false);
   const textoZap = (o: Orcamento) =>
     `Olá, ${o.cliente_nome}! Segue o orçamento nº ${o.numero} da ${empresa?.nome}.\n\nTotal: ${moeda(o.total)}\nVálido por ${o.validade_dias} dias.\n\nVeja os detalhes e aprove pelo link:\n${link}`;
 
@@ -227,6 +229,8 @@ export function Ver({ id }: { id: string }) {
         {orc.observacoes && <p style={{ marginTop: 14, color: 'var(--ink-2)', fontSize: '0.9375rem', whiteSpace: 'pre-wrap' }}>{orc.observacoes}</p>}
       </section>
 
+      {empresa && <div className="link-linha entrar-2"><div><span>Link do cliente</span><strong>{linkCurto(empresa, orc)}</strong></div><button className="link" onClick={() => setEditarLink(true)}>Editar</button></div>}
+      {editarLink && empresa && <EditarLink empresa={empresa} orc={orc} fechar={() => setEditarLink(false)} salvo={(link_nome) => { setOrc({ ...orc, link_nome }); setEditarLink(false); }} />}
       <div className="acoes entrar-2">
         <Botao className="btn btn-primario btn-bloco" carregando={ocupado === 'zap'} onClick={enviarZap}><IcEnviar />Enviar pelo WhatsApp</Botao>
         <div className="acoes-2">
@@ -236,7 +240,6 @@ export function Ver({ id }: { id: string }) {
         <button className="btn btn-fantasma" onClick={() => irPara(`/orcamentos/${orc.id}/editar`)}><IcEditar />Editar orçamento</button>
       </div>
 
-      {orc.numero === 1 && <ConviteTela />}
 
       <section className="secao entrar-3" aria-labelledby="t-status">
         <h2 className="rotulo" id="t-status">Situação</h2>

@@ -14,7 +14,7 @@ const planos = (): Plano[] => [
   { id: 'gratis', nome: 'Grátis', preco: 'R$ 0', sufixo: '', resumo: 'Para começar e testar no dia a dia.',
     itens: [`${LIMITE_GRATIS} orçamentos por mês`, 'Todas as ferramentas', 'Seus dados sempre salvos'] },
   { id: 'mensal', nome: 'Mensal', preco: reais(precoAgora('mensal')), sufixo: '/mês', resumo: emLancamento() ? `Nos ${LANCAMENTO.meses} primeiros meses. Depois, ${reais(PRECO.mensal)}/mês.` : 'Sem limite, pagando mês a mês.', destaque: true,
-    itens: ['Orçamentos ilimitados', 'Link de aprovação e PDF com sua logo', 'Clientes, fotos e pagamentos', 'Cartão ou boleto', 'Cancele quando quiser'] },
+    itens: ['Orçamentos ilimitados', 'Link de aprovação e PDF com sua logo', 'Clientes, fotos e pagamentos', 'Cartão ou boleto'] },
   { id: 'vitalicio', nome: 'Vitalício', preco: reais(precoAgora('vitalicio')), sufixo: ' uma vez', resumo: emLancamento() ? `Pague uma vez e use para sempre. Depois de ${LANCAMENTO.ate}, passa para ${reais(PRECO.vitalicio)}.` : `Pague uma vez e use para sempre. Sai mais barato que o Mensal a partir do ${mesVitalicio()}º mês.`,
     itens: ['Tudo do Mensal', 'Sem mensalidade', 'Cartão, Pix ou boleto', 'Orçamentos ilimitados para sempre'] },
 ];

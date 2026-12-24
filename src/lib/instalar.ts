@@ -1,3 +1,4 @@
+import { lerLinkCliente } from './link';
 /** Onde o VEIO está aberto e como guardar ele na tela do celular. */
 interface EventoInstalar extends Event { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> }
 let evento: EventoInstalar | null = null;
@@ -5,7 +6,7 @@ let evento: EventoInstalar | null = null;
 export function ouvirInstalacao() {
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); evento = e as EventoInstalar; window.dispatchEvent(new Event('veio:instalar')); });
   // Página do cliente (/o/...) não instala nada.
-  if ('serviceWorker' in navigator && !location.pathname.startsWith('/o/')) window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => {}); });
+  if ('serviceWorker' in navigator && !location.pathname.startsWith('/o/') && !lerLinkCliente(location.pathname)) window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => {}); });
   window.addEventListener('appinstalled', () => { evento = null; window.dispatchEvent(new Event('veio:instalar')); });
 }
 export const podeInstalar = () => evento !== null;

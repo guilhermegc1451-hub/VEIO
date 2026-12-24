@@ -105,7 +105,6 @@ export function Inicio() {
         </div>
       ) : (
         <>
-        <div className="convite-topo"><ConviteTela /></div>
         <div className="inicio">
         <div className="inicio-main">
           <section className="heroi entrar-2 in-heroi" aria-label="Resumo do mês">
