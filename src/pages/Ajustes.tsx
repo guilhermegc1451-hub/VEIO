@@ -4,7 +4,7 @@ import { avaliarSenha, data, formatarTelefone, soDigitos, telefoneValido } from 
 import { useDados } from '../lib/dados';
 import { LIMITE_GRATIS, STRIPE, mesAtual, situacao } from '../lib/planos';
 import { irPara, type SecaoAjustes } from '../lib/rota';
-import { apelido, DOMINIO } from '../lib/link';
+import { apelido, DOMINIO, linkEmpresa } from '../lib/link';
 import { RAMOS, type Ramo } from '../lib/ramos';
 import { TIPOS_PIX, normalizarChave, validarChave, type TipoPix } from '../lib/pix';
 import { useTema, type Tema } from '../lib/tema';
@@ -63,6 +63,7 @@ export function Ajustes({ secao }: { secao?: SecaoAjustes }) {
   const inputLogo = useRef<HTMLInputElement>(null);
   const logo = urlLogo(empresa?.logo_path);
 
+  useEffect(() => { setLink(empresa?.link ?? ''); }, [empresa?.link]);
   useEffect(() => { supabase.auth.getUser().then(({ data: d }) => setEmail(d.user?.email ?? '')); }, []);
 
   async function atualizar(campos: Record<string, unknown>, tipo: 'dados' | 'cond' | 'cobranca' | 'logo', msg: string) {
@@ -142,6 +143,11 @@ export function Ajustes({ secao }: { secao?: SecaoAjustes }) {
       setSalvando('');
       if (inputLogo.current) inputLogo.current.value = '';
     }
+  }
+
+  async function ligarPagina(pagina: boolean) {
+    if (pagina && !empresa?.telefone) { avisar('Coloque e salve seu WhatsApp primeiro.', true); return; }
+    await atualizar({ pagina }, 'dados', pagina ? 'Sua página está no ar.' : 'Sua página saiu do ar.');
   }
 
   async function removerLogo() {
@@ -264,12 +270,18 @@ export function Ajustes({ secao }: { secao?: SecaoAjustes }) {
         </div>
         <input ref={inputLogo} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => enviarLogo(e.target.files?.[0])} />
       </div>
+      <div className="aj-bloco pagina-emp">
+        <label className="pg-chave"><input type="checkbox" role="switch" checked={empresa?.pagina ?? false} disabled={!!salvando} onChange={(e) => ligarPagina(e.target.checked)} /><span><strong>Minha página no ar</strong>Mostra seu nome, logo, cidade e um botão para o seu WhatsApp. Boa para a bio do Instagram.</span></label>
+        {empresa?.pagina && <div className="pg-link"><strong>{DOMINIO}/{empresa.link}</strong><div>
+          <button className="btn btn-secundario btn-pequeno" onClick={async () => { try { await navigator.clipboard.writeText(linkEmpresa(empresa.link)); avisar('Link copiado.'); } catch { window.prompt('Copie o link:', linkEmpresa(empresa.link)); } }}>Copiar</button>
+          <a className="btn btn-secundario btn-pequeno" href={linkEmpresa(empresa.link)} target="_blank" rel="noopener noreferrer">Ver página</a></div></div>}
+      </div>
       <form className="aj-form" onSubmit={(e) => { e.preventDefault(); salvarDados(); }} noValidate>
         <Campo rotulo="Nome" value={nome} onChange={(e) => setNome(e.target.value)} erro={erros.nome} maxLength={120} autoComplete="organization" />
         <div className="campo">
           <label htmlFor="link-emp">Seu link</label>
           <div className="link-campo"><span>{DOMINIO}/</span><input id="link-emp" className="entrada" value={link} onChange={(e) => setLink(apelido(e.target.value, true))} maxLength={40} autoCapitalize="none" autoCorrect="off" spellCheck={false} aria-invalid={erros.link ? true : undefined} aria-describedby="link-emp-aj" /></div>
-          {erros.link ? <span id="link-emp-aj" className="erro" role="alert"><IcAlerta width={14} height={14} />{erros.link}</span> : <span id="link-emp-aj" className="ajuda">É o endereço que seu cliente vê ao abrir o orçamento. Se trocar, os links já enviados continuam abrindo.</span>}
+          {erros.link ? <span id="link-emp-aj" className="erro" role="alert"><IcAlerta width={14} height={14} />{erros.link}</span> : <span id="link-emp-aj" className="ajuda">Seu cliente vê esse nome ao abrir o orçamento. Se trocar, os links já enviados continuam abrindo.</span>}
         </div>
         <div className="campo">
           <label htmlFor="ramo-emp">Ramo</label>

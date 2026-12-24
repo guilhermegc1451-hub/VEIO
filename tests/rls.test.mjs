@@ -345,34 +345,45 @@ ok(await como(A, () => falha(() => db.query('select suporte_enviar($1)', ['x'.re
 for (let i = 0; i < 37; i++) await como(A, () => db.query("select suporte_enviar('repetida')"));
 ok((await erroDe(() => como(A, () => db.query("select suporte_enviar('demais')")))).includes('LIMITE_SUPORTE'), 'Limite de 40 mensagens por dia por pessoa');
 
-// ===== 023: link do cliente =====
+// ===== 023: link da empresa =====
 {
   const emp = async (id) => (await db.query('select link from empresas where id = $1', [id])).rows[0].link;
   const la = await emp(idA), lb = await emp(idB);
   ok(la === 'marmoraria-a' && lb === 'marmoraria-b', `Empresa nasce com link do nome (${la})`);
-  const o = (await db.query('select id, link_codigo c, link_nome n, token_publico t from orcamentos where id = $1', [orcId])).rows[0];
-  ok(/^[a-z2-9]{8}$/.test(o.c) && o.n === 'orcamento', `Código sorteado no servidor (${o.c})`);
-  const abrir = async (e, f, u = null) => (await como(u, () => db.query('select orcamento_por_link($1, $2) t', [e, f]))).rows[0].t;
-  ok(await abrir(la, `cozinha-${o.c}`) === o.t && await abrir(la.toUpperCase(), `X-${o.c}`.toUpperCase()) === o.t, 'Link abre com o código certo, seja qual for o nome');
-  ok(await abrir(lb, `cozinha-${o.c}`) === null, 'Código não abre no endereço de outra empresa');
-  ok(await abrir(la, 'cozinha-aaaaaaaa') === null && await abrir(la, o.c) === null && await abrir(la, `a%-${o.c}`) === null && await abrir(la, '') === null && await abrir(null, null) === null, 'Código errado, incompleto ou estranho não abre nada');
-  await como(A, () => db.query(`update orcamentos set link_nome = 'Cozinha da Ânã / 2', link_codigo = 'aaaaaaaa' where id = $1`, [orcId]));
-  const d = (await db.query('select link_codigo c, link_nome n from orcamentos where id = $1', [orcId])).rows[0];
-  ok(d.n === 'cozinha-da-ana-2' && d.c === o.c, 'Empresa edita o nome, mas não o código');
-  ok((await como(B, () => db.query(`update orcamentos set link_nome = 'x' where id = $1 returning id`, [orcId]))).rows.length === 0, 'Outra empresa não edita o link');
+  const o = (await db.query('select link_codigo c, token_publico t from orcamentos where id = $1', [orcId])).rows[0];
+  ok(/^[a-km-np-z2-9]{8}$/.test(o.c), `Código sorteado no servidor (${o.c})`);
+  const abrir = async (e, c) => (await como(null, () => db.query('select orcamento_por_link($1, $2) t', [e, c]))).rows[0].t;
+  ok(await abrir(la, o.c) === o.t && await abrir(la.toUpperCase(), o.c.toUpperCase()) === o.t, 'Link abre com o código certo');
+  ok(await abrir(lb, o.c) === null, 'Código não abre no endereço de outra empresa');
+  ok(await abrir(la, 'aaaaaaaa') === null && await abrir(la, '%') === null && await abrir(la, '') === null && await abrir(null, null) === null, 'Código errado ou estranho não abre nada');
+  await como(A, () => db.query(`update orcamentos set link_codigo = 'aaaaaaaa' where id = $1`, [orcId]));
+  ok((await db.query('select link_codigo c from orcamentos where id = $1', [orcId])).rows[0].c === o.c, 'O código não pode ser trocado');
+  const nome = (u, e, n) => como(u, () => db.query('update empresas set nome = $2 where id = $1', [e, n]));
+  await nome(A, idA, 'Pão de Açúcar');
+  ok(await emp(idA) === 'pao-de-acucar' && await abrir('marmoraria-a', o.c) === o.t && await abrir('pao-de-acucar', o.c) === o.t, 'Trocou o nome: link vira pao-de-acucar e o antigo continua abrindo');
+  await nome(B, idB, 'Pao de Acucar!');
+  ok(await emp(idB) === 'pao-de-acucar-2', 'Nome igual ao de outra empresa ganha um número');
+  await nome(B, idB, 'Banco Itaú'); ok(await emp(idB) === 'pao-de-acucar-2', 'Nome de banco não vira link');
+  await nome(B, idB, 'Marmoraria B'); ok(await emp(idB) === 'marmoraria-b', 'Voltar ao nome antigo volta ao link antigo');
   const mudar = (u, e, l) => como(u, () => db.query('select definir_link_empresa($1, $2) l', [e, l]));
   ok((await mudar(A, idA, 'Pedras do João')).rows[0].l === 'pedras-do-joao', 'Empresa escolhe o próprio link');
-  ok(await abrir('marmoraria-a', `z-${o.c}`) === o.t && await abrir('pedras-do-joao', `z-${o.c}`) === o.t, 'Link antigo continua abrindo depois da troca');
-  ok((await erroDe(() => mudar(B, idB, 'marmoraria-a'))).includes('LINK_EM_USO') && (await erroDe(() => mudar(B, idB, 'pedras-do-joao'))).includes('LINK_EM_USO'), 'Nome usado, mesmo antigo, não vai para outra empresa');
-  for (const x of ['banco-seguro', 'suporte-veio', 'Orçamentos', 'itau']) ok((await erroDe(() => mudar(B, idB, x))).includes('LINK_PROIBIDO'), `Nome proibido: ${x}`);
+  await nome(A, idA, 'Marmoraria A'); ok(await emp(idA) === 'pedras-do-joao', 'Link escolhido não muda quando troca o nome');
+  ok((await erroDe(() => mudar(B, idB, 'pao-de-acucar'))).includes('LINK_EM_USO') && (await erroDe(() => mudar(B, idB, 'pedras-do-joao'))).includes('LINK_EM_USO'), 'Nome usado, mesmo antigo, não vai para outra empresa');
+  for (const x of ['banco-seguro', 'suporte-veio', 'Orçamentos', 'itau', 'inicio']) ok((await erroDe(() => mudar(B, idB, x))).includes('LINK_PROIBIDO'), `Nome proibido: ${x}`);
   ok((await erroDe(() => mudar(B, idB, 'a!'))).includes('LINK_CURTO'), 'Nome curto demais é recusado');
   ok(await falha(() => mudar(B, idA, 'roubado')) && await falha(() => mudar(null, idA, 'roubado')), 'Ninguém troca o link da empresa dos outros');
   ok(await como(A, () => falha(() => db.query(`update empresas set link = 'direto' where id = $1`, [idA]))) && await como(A, () => falha(() => db.query('select * from privado.empresa_links'))), 'O link não muda por fora da função');
   const antes = (await db.query('select visto_em from orcamentos where id = $1', [orcId])).rows[0].visto_em;
-  const pv = (await como(null, () => db.query('select previa_link($1, $2) j', ['pedras-do-joao', `z-${o.c}`]))).rows[0].j;
-  ok(pv.nome === 'Marmoraria A' && Object.keys(pv).join() === 'nome,logo_path' || Object.keys(pv).sort().join() === 'logo_path,nome', 'Prévia do WhatsApp só mostra nome e logo');
+  const pv = (await como(null, () => db.query('select previa_link($1, $2) j', ['pedras-do-joao', o.c]))).rows[0].j;
+  ok(pv.nome === 'Marmoraria A' && Object.keys(pv).sort().join() === 'logo_path,nome', 'Prévia do WhatsApp só mostra nome e logo');
   ok(String((await db.query('select visto_em from orcamentos where id = $1', [orcId])).rows[0].visto_em) === String(antes), 'Prévia não conta como cliente abriu');
-  for (let i = 0; i < 8; i++) await mudar(A, idA, `nome-${i}-x`);
+  const pag = async (l) => (await como(null, () => db.query('select pagina_empresa($1) j', [l]))).rows[0].j;
+  ok(await pag('pedras-do-joao') === null, 'Página da empresa nasce desligada');
+  ok((await como(B, () => db.query('update empresas set pagina = true where id = $1 returning id', [idA]))).rows.length === 0, 'Ninguém liga a página dos outros');
+  await como(A, () => db.query('update empresas set pagina = true where id = $1', [idA]));
+  const pj = await pag('pao-de-acucar');
+  ok(pj?.nome === 'Marmoraria A' && Object.keys(pj).sort().join() === 'cidade,logo_path,nome,telefone', 'Página ligada mostra só nome, cidade, WhatsApp e logo');
+  for (let i = 0; i < 7; i++) await mudar(A, idA, `nome-${i}-x`);
   ok((await erroDe(() => mudar(A, idA, 'mais-um'))).includes('LINK_MUITAS_TROCAS') && (await mudar(A, idA, 'marmoraria-a')).rows[0].l === 'marmoraria-a', 'Limite de nomes por empresa, e dá para voltar a um antigo');
 }
 

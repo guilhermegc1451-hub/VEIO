@@ -1,8 +1,7 @@
--- VEIO · 023 · Link do cliente personalizado: veioapp.com.br/<empresa>/<nome>-<codigo>
---  * <empresa>: a empresa escolhe. Nomes antigos continuam dela para sempre, então link já enviado nunca quebra
---    nem passa a abrir a página de outra empresa.
---  * <nome>: enfeite que a empresa edita em cada orçamento. Não é usado para achar o orçamento.
---  * <codigo>: 8 letras/números sorteados no servidor. É o que impede alguém de adivinhar o link dos outros.
+-- VEIO · 023 · Link da empresa: veioapp.com.br/<empresa> e, em cada orçamento, veioapp.com.br/<empresa>/<codigo>
+--  * <empresa>: nasce do nome e a empresa pode trocar. Nomes antigos continuam dela para sempre, então link já
+--    enviado nunca quebra nem passa a abrir a página de outra empresa.
+--  * <codigo>: 8 letras/números sorteados no servidor. É o que impede alguém de adivinhar o orçamento dos outros.
 -- Os links antigos (/o/<token>) continuam valendo.
 
 -- "Marmoraria do João" vira "marmoraria-do-joao"
@@ -58,6 +57,27 @@ drop trigger if exists empresa_link on public.empresas;
 create trigger empresa_link after insert on public.empresas for each row execute function privado.tg_empresa_link();
 update public.empresas set link = privado.link_livre(id, nome) where link is null;
 
+-- Mudou o nome da empresa e nunca escolheu um link: o link acompanha o nome.
+alter table public.empresas add column if not exists link_escolhido boolean not null default false;
+create or replace function privado.tg_empresa_nome()
+returns trigger language plpgsql security definer set search_path = ''
+as $$
+declare v text := privado.apelido(new.nome);
+begin
+  if not new.link_escolhido and v <> privado.apelido(old.nome) and char_length(v) >= 3 and not privado.apelido_proibido(v)
+     and (select count(*) from privado.empresa_links where empresa_id = new.id) < 10 then
+    if exists (select 1 from privado.empresa_links where link = v and empresa_id = new.id) then new.link := v;
+    else new.link := privado.link_livre(new.id, new.nome); end if;
+  end if;
+  return new;
+end $$;
+drop trigger if exists empresa_nome on public.empresas;
+create trigger empresa_nome before update of nome on public.empresas for each row execute function privado.tg_empresa_nome();
+
+-- Página da empresa (veioapp.com.br/<empresa>): só vai ao ar se a empresa ligar, porque mostra o WhatsApp dela.
+alter table public.empresas add column if not exists pagina boolean not null default false;
+grant update (pagina) on public.empresas to authenticated;
+
 -- A empresa troca o próprio link. Até 10 nomes, para ninguém guardar nome dos outros.
 create or replace function public.definir_link_empresa(p_empresa uuid, p_link text)
 returns text language plpgsql volatile security definer set search_path = ''
@@ -75,7 +95,7 @@ begin
     if not found then raise exception 'LINK_EM_USO' using errcode = 'P0001'; end if;
   elsif v_dona <> p_empresa then raise exception 'LINK_EM_USO' using errcode = 'P0001';
   end if;
-  update public.empresas set link = v where id = p_empresa;
+  update public.empresas set link = v, link_escolhido = true where id = p_empresa;
   return v;
 end $$;
 revoke all on function public.definir_link_empresa(uuid, text) from public, anon;
@@ -92,9 +112,6 @@ as $$
 $$;
 alter table public.orcamentos add column if not exists link_codigo text not null default privado.codigo_link();
 alter table public.orcamentos alter column link_codigo drop default;
-alter table public.orcamentos add column if not exists link_nome text not null default 'orcamento';
-alter table public.orcamentos drop constraint if exists orcamentos_link_nome_check;
-alter table public.orcamentos add constraint orcamentos_link_nome_check check (link_nome ~ '^[a-z0-9]+(-[a-z0-9]+)*$' and char_length(link_nome) <= 40);
 create unique index if not exists orcamentos_link_codigo_idx on public.orcamentos (link_codigo);
 
 create or replace function privado.tg_orcamento_link()
@@ -102,31 +119,39 @@ returns trigger language plpgsql security definer set search_path = ''
 as $$
 begin
   if tg_op = 'INSERT' then new.link_codigo := privado.codigo_link(); else new.link_codigo := old.link_codigo; end if;
-  new.link_nome := coalesce(nullif(privado.apelido(new.link_nome), ''), 'orcamento');
   return new;
 end $$;
 drop trigger if exists orcamento_link on public.orcamentos;
-create trigger orcamento_link before insert or update of link_nome, link_codigo on public.orcamentos for each row execute function privado.tg_orcamento_link();
+create trigger orcamento_link before insert or update of link_codigo on public.orcamentos for each row execute function privado.tg_orcamento_link();
 
 -- Acha o orçamento pelo link. Só devolve se o código for da empresa que está no endereço.
-create or replace function privado.achar_link(p_empresa text, p_final text)
+create or replace function privado.achar_link(p_empresa text, p_codigo text)
 returns public.orcamentos language sql stable security definer set search_path = ''
 as $$
   select o.* from public.orcamentos o
     join privado.empresa_links l on l.empresa_id = o.empresa_id and l.link = lower(p_empresa)
-   where o.link_codigo = right(lower(p_final), 8) and lower(p_final) ~ '^[a-z0-9-]{1,60}-[a-z0-9]{8}$'
+   where o.link_codigo = lower(p_codigo)
 $$;
-create or replace function public.orcamento_por_link(p_empresa text, p_final text)
+create or replace function public.orcamento_por_link(p_empresa text, p_codigo text)
 returns uuid language sql stable security definer set search_path = ''
-as $$ select (privado.achar_link(p_empresa, p_final)).token_publico $$;
+as $$ select (privado.achar_link(p_empresa, p_codigo)).token_publico $$;
 -- Prévia do WhatsApp: só o nome e a logo. Não mostra valor nem cliente, e não conta como "cliente abriu".
-create or replace function public.previa_link(p_empresa text, p_final text)
+create or replace function public.previa_link(p_empresa text, p_codigo text)
 returns jsonb language sql stable security definer set search_path = ''
 as $$
   select jsonb_build_object('nome', e.nome, 'logo_path', e.logo_path)
-    from public.empresas e where e.id = (privado.achar_link(p_empresa, p_final)).empresa_id
+    from public.empresas e where e.id = (privado.achar_link(p_empresa, p_codigo)).empresa_id
 $$;
 revoke all on function public.orcamento_por_link(text, text), public.previa_link(text, text) from public;
 grant execute on function public.orcamento_por_link(text, text), public.previa_link(text, text) to anon, authenticated;
-revoke all on function privado.apelido(text), privado.apelido_proibido(text), privado.link_livre(uuid, text), privado.tg_empresa_link(),
+create or replace function public.pagina_empresa(p_link text)
+returns jsonb language sql stable security definer set search_path = ''
+as $$
+  select jsonb_build_object('nome', e.nome, 'cidade', e.cidade, 'telefone', e.telefone, 'logo_path', e.logo_path)
+    from public.empresas e join privado.empresa_links l on l.empresa_id = e.id
+   where l.link = lower(p_link) and e.pagina and e.plano <> 'bloqueado'
+$$;
+revoke all on function public.pagina_empresa(text) from public;
+grant execute on function public.pagina_empresa(text) to anon, authenticated;
+revoke all on function privado.tg_empresa_nome(), privado.apelido(text), privado.apelido_proibido(text), privado.link_livre(uuid, text), privado.tg_empresa_link(),
   privado.codigo_link(), privado.tg_orcamento_link(), privado.achar_link(text, text) from public, anon, authenticated;

@@ -9,8 +9,12 @@
       "destination": "/orcamento.html"
     },
     {
-      "source": "/:empresa([a-z0-9-]{3,40})/:final([a-z0-9-]{1,60}-[a-z0-9]{8})",
-      "destination": "/api/orcamento?empresa=:empresa&final=:final"
+      "source": "/:empresa((?!(?:inicio|orcamentos|orcamento|clientes|cliente|catalogo|pedras|materiais|servicos|ajustes|planos|sugestoes|acompanhamento|obras|obra|comecar|criar|entrar|instalar|termos|privacidade|reembolso|assets|telas|api|empresa|link)(?:/|$))[a-z0-9-]{3,40})/:codigo([a-km-np-z2-9]{8})",
+      "destination": "/api/orcamento?empresa=:empresa&codigo=:codigo"
+    },
+    {
+      "source": "/:empresa((?!(?:inicio|orcamentos|orcamento|clientes|cliente|catalogo|pedras|materiais|servicos|ajustes|planos|sugestoes|acompanhamento|obras|obra|comecar|criar|entrar|instalar|termos|privacidade|reembolso|assets|telas|api|empresa|link)(?:/|$))[a-z0-9-]{3,40})",
+      "destination": "/api/orcamento?empresa=:empresa"
     },
     {
       "source": "/((?!assets/|.*\\..*).*)",

@@ -37,7 +37,7 @@ ACOMPANHAMENTO [acompanhamento]: "Retomar" (cliente há 2 dias sem responder), "
 
 SUA EMPRESA [ajustes/empresa]: Ajustes, "Sua empresa": "Enviar logo" (JPG ou PNG, até 8 MB), nome, ramo, telefone, cidade e CNPJ. Saem no PDF e no link do cliente. Trocar o ramo muda as peças e sugestões.
 PADRÕES DO ORÇAMENTO [ajustes/orcamentos]: validade, forma de pagamento, prazo e garantia que já vêm preenchidos em todo orçamento novo.
-LINK DO CLIENTE [ajustes/empresa]: o endereço é veioapp.com.br/nome-da-empresa/nome-do-orcamento-codigo. O nome da empresa muda em Ajustes, "Sua empresa", campo "Seu link". O nome de cada orçamento muda abrindo o orçamento e tocando em "Editar" ao lado do link. O código do fim não muda, por segurança. Links já enviados continuam abrindo.
+LINK DA EMPRESA [ajustes/empresa]: cada empresa tem o endereço veioapp.com.br/nome-da-empresa. Para trocar o nome: Ajustes, "Sua empresa", campo "Seu link", "Salvar". Os orçamentos usam esse mesmo endereço com um código no fim, que o VEIO coloca sozinho para ninguém ver o orçamento dos outros. Links já enviados continuam abrindo. "Minha página no ar", na mesma tela, liga uma página com nome, logo, cidade e WhatsApp, boa para a bio do Instagram.
 PIX [ajustes/cobranca]: chave Pix que aparece para o cliente depois da aprovação, no PDF e na cobrança. Também o link de avaliação do Google.
 APARÊNCIA [ajustes/aparencia]: tema claro, escuro ou automático.
 CONTA [ajustes/conta]: trocar senha, sair, sair de todos os aparelhos, excluir a conta. Esqueceu a senha: na tela de entrar, "Esqueci a senha", e olhar também o spam.

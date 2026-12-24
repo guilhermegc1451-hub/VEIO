@@ -22,13 +22,13 @@ interface Publico {
 }
 
 /** Link personalizado: acha o orçamento pelo código e mostra a mesma página de sempre. */
-export function PublicoPorLink({ empresa, final }: { empresa: string; final: string }) {
+export function PublicoPorLink({ empresa, codigo }: { empresa: string; codigo: string }) {
   const [token, setToken] = useState<string | null>(null);
   const [falhou, setFalhou] = useState(false);
   const buscar = useCallback(() => {
     setFalhou(false);
-    supabase.rpc('orcamento_por_link', { p_empresa: empresa, p_final: final }).then(({ data: t, error }) => { if (error) setFalhou(true); else setToken((t as string | null) ?? 'nenhum'); });
-  }, [empresa, final]);
+    supabase.rpc('orcamento_por_link', { p_empresa: empresa, p_codigo: codigo }).then(({ data: t, error }) => { if (error) setFalhou(true); else setToken((t as string | null) ?? 'nenhum'); });
+  }, [empresa, codigo]);
   useEffect(buscar, [buscar]);
   if (falhou) return <main className="auth-form" style={{ minHeight: '100dvh' }}><div className="auth-caixa" style={{ textAlign: 'center' }}><h1>Não abriu</h1><p className="sub">Verifique sua internet e tente de novo.</p><button className="btn btn-primario" onClick={buscar}>Tentar de novo</button></div></main>;
   if (!token) return <div className="publico"><div className="publico-topo" style={{ minHeight: 180 }} /><div className="publico-corpo"><div className="esqueleto" style={{ height: 260 }} /></div></div>;

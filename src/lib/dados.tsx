@@ -44,7 +44,7 @@ export function DadosProvider({ children }: { children: ReactNode }) {
     setErro(false);
     const [e, p, s] = await Promise.all([
       supabase.from('empresas')
-        .select('id, nome, telefone, cidade, documento, validade_dias, plano, teste_ate, plano_ate, ramo, link_avaliacao, chave_pix, tipo_pix, logo_path, cond_pagamento, prazo_entrega, garantia, link')
+        .select('id, nome, telefone, cidade, documento, validade_dias, plano, teste_ate, plano_ate, ramo, link_avaliacao, chave_pix, tipo_pix, logo_path, cond_pagamento, prazo_entrega, garantia, link, pagina')
         .limit(1).maybeSingle(),
       supabase.from('pedras').select('*').order('nome'),
       supabase.from('servicos').select('*').order('nome'),

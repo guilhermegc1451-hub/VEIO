@@ -2,7 +2,7 @@ import { Suspense, lazy, useEffect, useState } from 'react';
 import type { EmailOtpType, Session } from '@supabase/supabase-js';
 import { configurado, supabase } from './lib/supabase';
 import { irPara, tokenPublico, useRota } from './lib/rota';
-import { lerLinkCliente } from './lib/link';
+import { lerLinkPublico } from './lib/link';
 import { useTema } from './lib/tema';
 import { Splash } from './components/Splash';
 import { Landing } from './pages/Landing';
@@ -20,6 +20,7 @@ const Auth = lazy(() => baixarAuth().then((m) => ({ default: m.Auth })));
 const Comecar = lazy(() => import('./pages/Comecar').then((m) => ({ default: m.Comecar })));
 const AreaLogada = lazy(baixarPainel);
 const Publico = lazy(() => import('./pages/Publico').then((m) => ({ default: m.Publico })));
+const PaginaEmpresa = lazy(() => import('./pages/PaginaEmpresa').then((m) => ({ default: m.PaginaEmpresa })));
 const PublicoPorLink = lazy(() => import('./pages/Publico').then((m) => ({ default: m.PublicoPorLink })));
 const Privacidade = lazy(() => import('./pages/Privacidade').then((m) => ({ default: m.Privacidade })));
 
@@ -32,8 +33,8 @@ function visitanteNovo() {
 
 export function App() {
   const caminho = useRota();
-  const personalizado = lerLinkCliente(caminho);
-  const token = tokenPublico(caminho) ?? personalizado?.final ?? null;
+  const publico = lerLinkPublico(caminho);
+  const token = tokenPublico(caminho) ?? publico?.codigo ?? publico?.empresa ?? null;
   const [sessao, setSessao] = useState<Session | null>(null);
   const [novo] = useState(visitanteNovo);
   const [pronto, setPronto] = useState(novo);
@@ -104,7 +105,7 @@ export function App() {
   if (caminho === '/termos') return <Termos />;
   if (caminho === '/reembolso') return <Reembolso />;
   if (caminho === '/instalar') return <Instalar />;
-  if (token) return <Suspense fallback={null}>{personalizado ? <PublicoPorLink {...personalizado} /> : <Publico token={token} />}<AvisoCookies /></Suspense>;
+  if (token) return <Suspense fallback={null}>{publico?.codigo ? <PublicoPorLink empresa={publico.empresa} codigo={publico.codigo} /> : publico ? <PaginaEmpresa link={publico.empresa} /> : <Publico token={token} />}<AvisoCookies /></Suspense>;
 
   return (
     <>
