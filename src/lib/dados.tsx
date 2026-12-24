@@ -9,6 +9,9 @@ interface Dados {
   carregando: boolean;
   erro: boolean;
   usoMes: number;
+  /** Já salvou algum orçamento / já mandou algum para o cliente. Na dúvida (sem resposta do banco), vale sim. */
+  jaFez: boolean;
+  jaMandou: boolean;
   admin: boolean;
   sugestoesNovas: number;
   recarregar: () => Promise<void>;
@@ -24,12 +27,17 @@ export function DadosProvider({ children }: { children: ReactNode }) {
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState(false);
   const [usoMes, setUsoMes] = useState(0);
+  const [jaFez, setJaFez] = useState(true);
+  const [jaMandou, setJaMandou] = useState(true);
   const [admin, setAdmin] = useState(false);
   const [sugestoesNovas, setSugestoesNovas] = useState(0);
 
   const atualizarUso = useCallback(async () => {
-    const { count } = await supabase.from('orcamentos').select('id', { count: 'exact', head: true }).gte('criado_em', inicioDoMes());
-    setUsoMes(count ?? 0);
+    const contar = () => supabase.from('orcamentos').select('id', { count: 'exact', head: true });
+    const [mes, todos, mandados] = await Promise.all([contar().gte('criado_em', inicioDoMes()), contar(), contar().neq('status', 'rascunho')]);
+    setUsoMes(mes.count ?? 0);
+    setJaFez(todos.error ? true : (todos.count ?? 1) > 0);
+    setJaMandou(mandados.error ? true : (mandados.count ?? 1) > 0);
   }, []);
 
   const recarregar = useCallback(async () => {
@@ -57,7 +65,7 @@ export function DadosProvider({ children }: { children: ReactNode }) {
       if (a === true) supabase.from('sugestoes').select('id', { count: 'exact', head: true }).eq('status', 'nova').then(({ count }) => setSugestoesNovas(count ?? 0));
     });
   }, []);
-  return <Ctx.Provider value={{ empresa, pedras, servicos, carregando, erro, usoMes, admin, sugestoesNovas, recarregar, atualizarUso }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ empresa, pedras, servicos, carregando, erro, usoMes, jaFez, jaMandou, admin, sugestoesNovas, recarregar, atualizarUso }}>{children}</Ctx.Provider>;
 }
 
 /** A conta pode usar o painel (o limite do grátis é conferido no Editor e no servidor). */

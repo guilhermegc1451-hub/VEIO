@@ -7,7 +7,8 @@ import { LIMITE_GRATIS, podeCriar } from '../lib/planos';
 import { OUTRA_PECA, g, medidaPeca, unidadeCurta, vocab } from '../lib/ramos';
 import { corrigir, deCm, estranha, guardarUnMedida, legivel, lerUnMedida, paraCm, trocarUn, type UnMedida } from '../lib/medida';
 import { Botao, Campo, Vazio, useAviso } from '../components/UI';
-import { IcAlerta, IcLixo, IcMais, IcPedras, IcVoltar } from '../components/Icones';
+import { ComecarDentro } from './Comecar';
+import { IcAlerta, IcLixo, IcMais, IcVoltar } from '../components/Icones';
 
 
 interface PecaForm { k: number; peca: string; livre: string; pedra_id: string; comp: string; larg: string; qtd: string }
@@ -27,6 +28,8 @@ export function Editor({ id, clienteId }: { id?: string; clienteId?: string }) {
   const PECAS = [...vc.pecas, OUTRA_PECA];
   const unDe = (pedraId: string) => pedras.find((x) => x.id === pedraId)?.unidade ?? 'm2';
 
+  // Sem material cadastrado ninguém é barrado: abre o formulário em que o preço é digitado na hora.
+  const [direto] = useState(() => !id && pedrasAtivas.length === 0);
   const [carregando, setCarregando] = useState(Boolean(id));
   const [cliente, setCliente] = useState('');
   const [tel, setTel] = useState('');
@@ -217,12 +220,7 @@ export function Editor({ id, clienteId }: { id?: string; clienteId?: string }) {
         acao={<button className="btn btn-primario" onClick={() => window.dispatchEvent(new CustomEvent('veio:assinar'))}>Ver como assinar</button>} />
     );
   }
-  if (pedrasAtivas.length === 0 && !id) {
-    return (
-      <Vazio icone={<IcPedras />} titulo={`Cadastre ${g(vc, 'seus', 'suas')} ${vc.materiais.toLowerCase()} primeiro`} texto={`O orçamento usa o preço que você cadastra para cada ${vc.material.toLowerCase()} (por m², metro ou unidade).`}
-        acao={<button className="btn btn-primario" onClick={() => irPara('/catalogo')}><IcMais />Cadastrar {vc.materiais.toLowerCase()}</button>} />
-    );
-  }
+  if (direto) return <ComecarDentro clienteId={clienteId} />;
   if (carregando) return <div className="lista">{[0, 1, 2].map((i) => <div key={i} className="esqueleto" />)}</div>;
 
   return (

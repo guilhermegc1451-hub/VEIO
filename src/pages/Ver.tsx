@@ -44,7 +44,8 @@ export function Ver({ id }: { id: string }) {
     const anterior = orc.status;
     setOrc({ ...orc, status: s });
     const { error } = await supabase.from('orcamentos').update({ status: s }).eq('id', orc.id);
-    if (error) { setOrc({ ...orc, status: anterior }); avisar(mensagemErro(error), true); }
+    if (error) { setOrc({ ...orc, status: anterior }); avisar(mensagemErro(error), true); return; }
+    atualizarUso();
   }
   async function resolverNegociacao() {
     if (!orc) return;

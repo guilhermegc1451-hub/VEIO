@@ -1,23 +1,63 @@
 import { useEffect, useState, type MouseEvent } from 'react';
 import { irPara } from '../lib/rota';
 import { moeda, numero } from '../lib/formato';
-import { RAMOS, UNIDADES, guardarRamo, ramoEscolhido, unidadeCurta, vocab, type Ramo, type UnidadeMaterial } from '../lib/ramos';
-import { MAX_EXTRAS, MAX_PECAS, guardarRascunho, lerRascunho, linhaPeca, novoId, totalRascunho, valorExtra, type ExtraR, type PecaR, type Rascunho } from '../lib/rascunho';
-import { Campo, useAviso } from '../components/UI';
+import { RAMOS, UNIDADES, g, guardarRamo, ramoEscolhido, unidadeCurta, vocab, type Ramo, type UnidadeMaterial } from '../lib/ramos';
+import { useDados } from '../lib/dados';
+import { supabase, mensagemErro } from '../lib/supabase';
+import { cartaoMostrado } from '../lib/planos';
+import { MAX_EXTRAS, MAX_PECAS, apagarRascunho, chaveDentro, guardarRascunho, importarRascunho, lerRascunho, linhaPeca, novoId, totalRascunho, valorExtra, type ExtraR, type PecaR, type Rascunho } from '../lib/rascunho';
+import { Botao, Campo, useAviso } from '../components/UI';
 import { IcCheckCirc, IcLixo, IcMais } from '../components/Icones';
 import '../comecar.css';
 
 const ir = (c: string) => (e: MouseEvent) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); irPara(c); };
 const novaPeca = (ramo: Ramo): PecaR => ({ peca: vocab(ramo).pecas[0], mat: '', un: vocab(ramo).unidade ?? 'm2', comp: '', larg: '', qtd: '1', preco: '' });
-const vazio = (): Rascunho => { const ramo = ramoEscolhido() || 'marmoraria'; return { id: novoId(), em: Date.now(), ramo, cliente: '', pecas: [novaPeca(ramo)], extras: [] }; };
+const vazio = (r?: Ramo): Rascunho => { const ramo = r || ramoEscolhido() || 'marmoraria'; return { id: novoId(), em: Date.now(), ramo, cliente: '', pecas: [novaPeca(ramo)], extras: [] }; };
 
 /** Primeiro orçamento sem conta. A conta só é pedida na hora de baixar o PDF e mandar. */
 export function Comecar() {
+  return <Formulario />;
+}
+
+/** O mesmo formulário dentro da conta, para quem ainda não cadastrou materiais: o preço digitado já fica salvo no catálogo. */
+export function ComecarDentro({ clienteId }: { clienteId?: string }) {
+  const { empresa, pedras, servicos, recarregar, jaFez } = useDados();
   const avisar = useAviso();
-  const [r, setR] = useState<Rascunho>(() => lerRascunho() ?? vazio());
+  const [cliente, setCliente] = useState<{ id: string; nome: string; telefone: string | null } | null>(null);
+  const [esperando, setEsperando] = useState(Boolean(clienteId));
+  useEffect(() => {
+    if (!clienteId) return;
+    supabase.from('clientes').select('id, nome, telefone').eq('id', clienteId).maybeSingle().then(({ data }) => { setCliente(data); setEsperando(false); });
+  }, [clienteId]);
+  const chave = chaveDentro(empresa!.id);
+  async function salvar(r: Rascunho) {
+    try {
+      const mesmo = cliente && r.cliente.trim() === cliente.nome ? cliente : undefined;
+      const id = await importarRascunho(r, empresa!, pedras, servicos, mesmo);
+      apagarRascunho(chave);
+      cartaoMostrado(); // o convite para assinar espera: a pessoa ainda vai mandar o orçamento
+      irPara(`/orcamentos/${id}`, true);
+      avisar('Orçamento salvo. Agora é só mandar.');
+    } catch (e) { avisar(mensagemErro(e), true); }
+    await recarregar();
+  }
+  if (esperando) return <div className="lista"><div className="esqueleto" /></div>;
+  return <Formulario dentro={{ chave, ramo: empresa!.ramo as Ramo, empresa: empresa!.nome, primeiro: !jaFez, cliente: cliente?.nome, salvar }} />;
+}
+
+interface Dentro { chave: string; ramo: Ramo; empresa: string; primeiro: boolean; cliente?: string; salvar: (r: Rascunho) => Promise<void> }
+function Formulario({ dentro }: { dentro?: Dentro }) {
+  const avisar = useAviso();
+  const [r, setR] = useState<Rascunho>(() => {
+    if (!dentro) return lerRascunho() ?? vazio();
+    const x = lerRascunho(dentro.chave) ?? vazio(RAMOS.some((k) => k.id === dentro.ramo) ? dentro.ramo : 'outro');
+    return dentro.cliente ? { ...x, cliente: dentro.cliente } : x;
+  });
+  const [salvando, setSalvando] = useState(false);
   const [cobrar, setCobrar] = useState(false); // mostra o que falta só depois de tocar em continuar
-  useEffect(() => { document.title = 'Faça um orçamento agora · VEIO'; return () => { document.title = 'VEIO'; }; }, []);
-  useEffect(() => { guardarRascunho(r); }, [r]);
+  useEffect(() => { if (dentro) return; document.title = 'Faça um orçamento agora · VEIO'; return () => { document.title = 'VEIO'; }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const chave = dentro?.chave;
+  useEffect(() => { guardarRascunho(r, chave); }, [r, chave]);
 
   const vc = vocab(r.ramo);
   const total = totalRascunho(r);
@@ -29,30 +69,35 @@ export function Comecar() {
     // Só troca o nome e a unidade das peças que a pessoa ainda não preencheu.
     setR((x) => ({ ...x, ramo, pecas: x.pecas.map((p) => (!p.preco && !p.comp && !p.larg && !p.mat ? novaPeca(ramo) : p)) }));
   }
-  function continuar() {
+  async function continuar() {
+    if (salvando) return;
     const i = r.pecas.findIndex((p) => !linhaPeca(p).ok);
     if (i >= 0 || total <= 0) {
       setCobrar(true); avisar('Falta preencher a medida ou o preço.', true);
       setTimeout(() => document.querySelector<HTMLElement>('.cm-pecas [aria-invalid="true"]')?.focus(), 40);
       return;
     }
+    if (dentro) { setSalvando(true); await dentro.salvar(r); setSalvando(false); return; }
     guardarRascunho(r); guardarRamo(r.ramo); irPara('/criar');
   }
 
+  const Corpo = dentro ? 'div' : 'main';
   return (
-    <div className="cm">
-      <header className="cm-topo">
+    <div className={dentro ? 'cm cm-dentro' : 'cm'}>
+      {!dentro && <header className="cm-topo">
         <a href="/" onClick={ir('/')} aria-label="VEIO, início"><img src="/logo-veio.png" alt="VEIO" width={96} height={31} className="logo-escura" /></a>
         <a href="/entrar" onClick={ir('/entrar')} className="lp-entrar">Já tenho conta</a>
-      </header>
-      <main className="cm-corpo">
+      </header>}
+      <Corpo className="cm-corpo">
         <div className="cm-form">
-          <h1>Faça seu orçamento agora</h1>
-          <p className="cm-sub">Não precisa de cadastro para montar. A conta grátis só entra no fim, para baixar o PDF e mandar ao cliente.</p>
+          <h1>{!dentro ? 'Faça seu orçamento agora' : dentro.primeiro ? 'Faça seu primeiro orçamento' : 'Novo orçamento'}</h1>
+          <p className="cm-sub">{dentro
+            ? <>Coloque a medida e o seu preço. {g(vc, 'O', 'A')} {vc.material.toLowerCase()} e o preço já ficam salvos para os próximos.</>
+            : 'Não precisa de cadastro para montar. A conta grátis só entra no fim, para baixar o PDF e mandar ao cliente.'}</p>
 
-          <div className="cm-ramos" role="group" aria-label="Seu ramo">
+          {!dentro && <div className="cm-ramos" role="group" aria-label="Seu ramo">
             {RAMOS.map((k) => <button key={k.id} type="button" className="chip" aria-pressed={k.id === r.ramo} onClick={() => trocarRamo(k.id)}>{k.id === 'marcenaria' ? 'Marcenaria' : k.id === 'cortinas' ? 'Cortinas e toldos' : k.id === 'pisos' ? 'Pisos' : k.id === 'gesso' ? 'Gesso' : k.nome}</button>)}
-          </div>
+          </div>}
 
           <div className="cm-pecas">
             {r.pecas.map((p, i) => {
@@ -94,12 +139,13 @@ export function Comecar() {
             {r.extras.length < MAX_EXTRAS && <button type="button" className="btn btn-secundario" onClick={() => setR((x) => ({ ...x, extras: [...x.extras, { nome: '', valor: '' }] }))}><IcMais />Instalação, frete</button>}
           </div>
           <Campo rotulo="Nome do cliente (opcional)" value={r.cliente} onChange={(e) => setR((x) => ({ ...x, cliente: e.target.value }))} maxLength={80} autoComplete="off" />
+          {dentro && <button type="button" className="link cm-catalogo" onClick={() => irPara('/catalogo')}>Prefiro cadastrar {g(vc, 'meus', 'minhas')} {vc.materiais.toLowerCase()} antes</button>}
         </div>
 
         <aside className="cm-previa" aria-label="Como o cliente vai receber">
           <p className="cm-previa-t">Seu cliente recebe assim</p>
           <div className="cm-folha">
-            <div className="cm-f-topo"><div><strong>Sua empresa</strong><span>com a sua logo</span></div><span>Orçamento nº 1</span></div>
+            <div className="cm-f-topo"><div><strong>{dentro?.empresa ?? 'Sua empresa'}</strong><span>com a sua logo</span></div><span>Orçamento nº 1</span></div>
             <p className="cm-f-para">Para <strong>{r.cliente.trim() || 'seu cliente'}</strong></p>
             <ul>
               {r.pecas.map((p, i) => { const l = linhaPeca(p); return (
@@ -111,10 +157,10 @@ export function Comecar() {
             <div className="cm-f-botao"><IcCheckCirc width={18} height={18} />O cliente aprova aqui, pelo celular</div>
           </div>
         </aside>
-      </main>
-      <div className="cm-barra">
+      </Corpo>
+      <div className={dentro ? 'barra-total' : 'cm-barra'}>
         <div><div className="rot">Total</div><div className="val" aria-live="polite">{moeda(total)}</div></div>
-        <button type="button" className="btn btn-primario" onClick={continuar}>Salvar e mandar</button>
+        <Botao type="button" carregando={salvando} className="btn btn-primario" onClick={continuar}>{dentro ? 'Salvar orçamento' : 'Salvar e mandar'}</Botao>
       </div>
     </div>
   );

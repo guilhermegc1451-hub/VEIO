@@ -305,3 +305,5 @@ html:has(.lp) { scroll-behavior: smooth; scroll-padding-top: 76px; }
 
 .lp-plano .lp-depois { margin-top: -8px; color: var(--ink-2); font-size: 0.95rem; line-height: 1.45; }
 .lp-plano-destaque .lp-depois { color: rgba(244, 242, 236, 0.86); }
+.lp-ou { margin-top: 14px; color: rgba(243, 242, 238, 0.72); } .lp-ou a { display: inline-flex; align-items: center; min-height: 44px; color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 480px) { .lp-ou { text-align: center; } }

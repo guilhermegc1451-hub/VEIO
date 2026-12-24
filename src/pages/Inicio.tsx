@@ -4,13 +4,13 @@ import { moeda } from '../lib/formato';
 import { irPara } from '../lib/rota';
 import { planoAtivo, useDados } from '../lib/dados';
 import { LIMITE_GRATIS, mesAtual, situacao } from '../lib/planos';
-import { g, vocab } from '../lib/ramos';
+import { vocab } from '../lib/ramos';
 import { listarAcompanhamento } from '../lib/acompanhamento';
 import { Vazio } from '../components/UI';
 import { ConviteTela } from '../components/ConviteTela';
 import { Veios } from '../components/Veios';
 import { LinhaOrcamento } from '../components/LinhaOrcamento';
-import { IcCheckCirc, IcClientes, IcMais, IcPedras, IcServicos } from '../components/Icones';
+import { IcCheckCirc, IcClientes, IcMais, IcOrcamentos, IcPedras } from '../components/Icones';
 
 const APROVADOS = ['aprovado', 'producao', 'instalado'];
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -21,7 +21,7 @@ function saudacao() {
 }
 
 export function Inicio() {
-  const { empresa, pedras, servicos, usoMes, admin, sugestoesNovas } = useDados();
+  const { empresa, pedras, servicos, usoMes, jaFez, admin, sugestoesNovas } = useDados();
   const sit = situacao(empresa);
   const [orcs, setOrcs] = useState<Orcamento[] | null>(null);
   const [pagos, setPagos] = useState<{ orcamento_id: string; valor: number; pago_em: string }[]>([]);
@@ -84,7 +84,6 @@ export function Inicio() {
     };
   }, [orcs, pagos]);
 
-  const semCatalogo = pedras.length === 0;
 
   return (
     <>
@@ -95,13 +94,13 @@ export function Inicio() {
         </div>
       </header>
 
-      {semCatalogo ? (
+      {!jaFez ? (
         <div className="cartao entrar-2">
-          <Vazio icone={<IcPedras />} titulo="Vamos começar pelo catálogo"
-            texto={`Cadastre ${g(vocab(empresa?.ramo), 'seus', 'suas')} ${vocab(empresa?.ramo).materiais.toLowerCase()} com o preço (por m², metro ou unidade) e os serviços (${vocab(empresa?.ramo).exServicos}…). Depois o VEIO calcula tudo sozinho.`}
-            acao={<div className="acoes-2" style={{ width: '100%', maxWidth: 380 }}>
-              <button className="btn btn-primario" onClick={() => irPara('/catalogo')}><IcPedras />{vocab(empresa?.ramo).materiais}</button>
-              <button className="btn btn-secundario" onClick={() => irPara('/servicos')}><IcServicos />Serviços{servicos.length ? ` (${servicos.length})` : ''}</button>
+          <Vazio icone={<IcOrcamentos />} titulo="Faça seu primeiro orçamento"
+            texto="Coloque a medida e o seu preço. O VEIO calcula e deixa pronto para mandar ao cliente."
+            acao={<div style={{ display: 'grid', gap: 10, width: '100%', maxWidth: 320 }}>
+              {planoAtivo(empresa) && <button className="btn btn-primario" onClick={() => irPara('/orcamentos/novo')}><IcMais />Fazer orçamento</button>}
+              <button className="btn btn-fantasma" onClick={() => irPara('/catalogo')}><IcPedras />{pedras.length + servicos.length ? 'Ver meu catálogo' : `Cadastrar ${vocab(empresa?.ramo).materiais.toLowerCase()}`}</button>
             </div>} />
         </div>
       ) : (
@@ -201,7 +200,7 @@ export function Inicio() {
         </>
       )}
 
-      {semCatalogo && <ConviteTela />}
+      {!jaFez && <ConviteTela />}
       {admin && sugestoesNovas > 0 && (
         <button className="uso-gratis entrar-4" onClick={() => irPara('/sugestoes')}>
           <div><strong>{sugestoesNovas} {sugestoesNovas === 1 ? 'sugestão nova' : 'sugestões novas'}</strong><span>Clientes mandaram ideias para o VEIO</span></div>

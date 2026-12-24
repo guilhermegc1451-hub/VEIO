@@ -57,7 +57,7 @@ function BotaoTema() {
 function Painel() {
   const caminho = useRota();
   const tela = lerTela(caminho);
-  const { empresa, pedras, servicos, carregando, erro, recarregar, usoMes } = useDados();
+  const { empresa, pedras, servicos, carregando, erro, recarregar, usoMes, jaFez, jaMandou } = useDados();
   const avisar = useAviso();
   // Traz o orçamento que a pessoa montou antes de criar a conta (deste aparelho ou guardado no cadastro).
   const [trazendo, setTrazendo] = useState(false);
@@ -88,10 +88,12 @@ function Painel() {
         setTrazendo(false);
       } else {
         if (local) apagarRascunho();
+        // Conta nova e vazia: em vez de uma tela parada, já abre o primeiro orçamento.
+        if (!jaFez && !pedras.length && planoAtivo(empresa) && lerTela(location.pathname).nome === 'inicio') irPara('/orcamentos/novo', true);
         if (meta.orcamento) await supabase.auth.updateUser({ data: { orcamento: null } });
       }
     })();
-  }, [carregando, erro, empresa, pedras, servicos, recarregar, avisar]);
+  }, [carregando, erro, empresa, pedras, servicos, recarregar, avisar, jaFez]);
   const sit = situacao(empresa);
   const ativo = planoAtivo(empresa);
   const [cartao, setCartao] = useState<null | 'lembrete' | 'limite'>(null);
@@ -111,11 +113,13 @@ function Painel() {
   const respostas = useSuporteNovas(ajuda);
   const computador = useComputador();
   const naoPaga = !!empresa && !sit.pago && sit.tipo !== 'bloqueado';
+  // No teste, preço e convite para assinar esperam a pessoa mandar o primeiro orçamento (ou faltarem 5 dias).
+  const oferecer = naoPaga && (jaMandou || sit.tipo !== 'teste' || (sit.diasTeste ?? 0) <= 5);
 
   // Card de assinatura: pelo menos 5 vezes por dia para quem não paga.
   // Não aparece no meio de um orçamento sendo digitado, na tela de planos nem antes do aviso de cookies.
   useEffect(() => {
-    if (!naoPaga) return;
+    if (!oferecer) return;
     const verificar = () => {
       if (document.visibilityState !== 'visible' || !cookiesRespondido()) return;
       const t = lerTela(location.pathname).nome;
@@ -127,7 +131,7 @@ function Painel() {
     document.addEventListener('visibilitychange', verificar);
     window.addEventListener('veio:cookies', verificar);
     return () => { clearTimeout(primeira); clearInterval(relogio); document.removeEventListener('visibilitychange', verificar); window.removeEventListener('veio:cookies', verificar); };
-  }, [naoPaga, caminho]);
+  }, [oferecer, caminho]);
 
   // Bateu no limite do grátis em qualquer tela: abre o card na hora.
   useEffect(() => {
@@ -162,7 +166,7 @@ function Painel() {
     case 'acompanhamento': pagina = <Acompanhamento />; break;
     default: pagina = <Inicio />;
   }
-  const comFab = (tela.nome === 'inicio' || tela.nome === 'orcamentos') && ativo;
+  const comFab = ((tela.nome === 'inicio' && jaFez) || tela.nome === 'orcamentos') && ativo;
 
   return (
     <div className="app">
@@ -188,7 +192,7 @@ function Painel() {
           {empresa && sit.tipo === 'teste' && sit.diasTeste !== null && sit.diasTeste <= 5 && tela.nome !== 'planos' && (
             <div className="faixa-plano" role="status"><span>Faltam {sit.diasTeste} {sit.diasTeste === 1 ? 'dia' : 'dias'} do seu teste sem limite.</span><button onClick={() => irPara('/planos')}>Ver planos</button></div>
           )}
-          {naoPaga && emLancamento() && !lancFechado && tela.nome === 'inicio' && (
+          {oferecer && emLancamento() && !lancFechado && tela.nome === 'inicio' && (
             <div className="lanc-aviso" role="status">
               <p><strong>O preço de lançamento acaba em {LANCAMENTO.ate}.</strong> Assine até lá: {reais(LANCAMENTO.mensal)}/mês nos {LANCAMENTO.meses} primeiros meses (depois {reais(PRECO.mensal)}) ou {reais(LANCAMENTO.vitalicio)} uma vez só (depois {reais(PRECO.vitalicio)}).</p>
               <div><button className="btn btn-primario btn-pequeno" onClick={() => irPara('/planos')}>Ver planos</button><button className="btn btn-fantasma btn-pequeno" onClick={fecharLanc}>Agora não</button></div>

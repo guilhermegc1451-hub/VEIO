@@ -49,3 +49,13 @@
 .lp-tela figcaption span { color: var(--ink-2); line-height: 1.55; }
 @media (min-width: 900px) { .lp-telas { grid-template-columns: repeat(3, 1fr); gap: 28px; } }
 .auth-guardado svg { width: 22px; height: 22px; flex: none; margin-top: 2px; }
+/* O mesmo formulário dentro da conta */
+.cm-dentro { min-height: 0; padding-bottom: 72px; background: none; }
+.cm-dentro .cm-corpo { padding: 0; max-width: none; }
+.cm-dentro h1 { font-size: clamp(1.6rem, 6vw, 2.1rem); }
+.cm-catalogo { justify-self: start; min-height: 44px; text-align: left; }
+.conteudo[data-tela='novo'] > .cm-dentro { grid-column: 1 / -1; }
+.proximo { display: grid; gap: 12px; padding: 18px; margin-bottom: 16px; }
+.proximo h2 { font-size: 1.1rem; }
+.proximo p { color: var(--ink-2); line-height: 1.5; margin-top: 4px; }
+@media (min-width: 900px) { .proximo { grid-template-columns: 1fr auto; align-items: center; } }

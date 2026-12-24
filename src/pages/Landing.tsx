@@ -105,8 +105,8 @@ export function Landing() {
             <p className="lp-sub">Você mede, o VEIO calcula, gera o PDF com a sua logo e manda um link para o cliente aprovar pelo celular.</p>
             <div className="lp-cta" ref={ctaTopo}>
               <a href="/comecar" onClick={ir('/comecar')} className="btn lp-btn-claro lp-btn-g">Fazer um orçamento agora</a>
-              <a href="/criar" onClick={ir('/criar')} className="btn lp-btn-vidro lp-btn-g">Criar conta grátis</a>
             </div>
+            <p className="lp-ou">ou <a href="/criar" onClick={ir('/criar')}>criar conta grátis</a></p>
             <p className="lp-nota">Monte sem cadastro. Para mandar, crie a conta: 14 dias com tudo liberado, sem cartão. <a className="lp-instalar" href="/instalar" onClick={ir('/instalar')}>Instala no celular como aplicativo</a>.</p>
           </div>
 
