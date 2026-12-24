@@ -9,6 +9,7 @@ import { Reembolso, Termos } from './pages/Legal';
 import { Instalar } from './pages/Instalar';
 import { ondeEstou } from './lib/instalar';
 import { pixelPagina } from './lib/pixel';
+import { contarVisita, naoContarVisita } from './lib/visitas';
 import { AvisoCookies } from './components/AvisoCookies';
 
 // A página de vendas vem no primeiro pacote; o resto só é baixado quando precisa.
@@ -80,6 +81,12 @@ export function App() {
     window.addEventListener('veio:cookies', marcar);
     return () => window.removeEventListener('veio:cookies', marcar);
   }, [pronto, sessao, token, caminho]);
+
+  // Contador próprio de visitas: só o total do dia, sem identificar ninguém.
+  useEffect(() => {
+    if (sessao) naoContarVisita();
+    else if (pronto && !token && !recuperacao && !avisoLink && ondeEstou() !== 'instalado') contarVisita(caminho);
+  }, [pronto, sessao, token, recuperacao, avisoLink, caminho]);
 
   if (!configurado) {
     return (

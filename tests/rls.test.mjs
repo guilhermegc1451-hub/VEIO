@@ -16,7 +16,7 @@ await db.exec(`
   grant usage on schema public, auth to anon, authenticated;
   grant execute on function auth.uid() to anon, authenticated;
 `);
-for (const f of ['001_veio_schema.sql', '002_funcoes_privadas.sql', '003_ferramentas.sql', '005_planos.sql', '006_excluir_conta.sql', '007_reembolso.sql', '008_ramos.sql', '009_sugestoes.sql', '010_acompanhamento.sql', '011_negociar.sql', '012_webhook_produtos.sql', '013_assinatura_pix.sql', '014_stripe_teste.sql', '015_negociar_obs.sql', '016_boleto_folga.sql', '017_telefone_cadastro.sql', '018_preco_lancamento.sql', '019_suporte.sql', '020_suporte_melhor.sql', '021_suporte_encerrar.sql'])
+for (const f of ['001_veio_schema.sql', '002_funcoes_privadas.sql', '003_ferramentas.sql', '005_planos.sql', '006_excluir_conta.sql', '007_reembolso.sql', '008_ramos.sql', '009_sugestoes.sql', '010_acompanhamento.sql', '011_negociar.sql', '012_webhook_produtos.sql', '013_assinatura_pix.sql', '014_stripe_teste.sql', '015_negociar_obs.sql', '016_boleto_folga.sql', '017_telefone_cadastro.sql', '018_preco_lancamento.sql', '019_suporte.sql', '020_suporte_melhor.sql', '021_suporte_encerrar.sql', '022_visitas.sql'])
   await db.exec(readFileSync(new URL('../supabase/migrations/' + f, import.meta.url), 'utf8'));
 
 const A = '11111111-1111-1111-1111-111111111111';

@@ -45,6 +45,7 @@ export function Privacidade() {
           <li><strong>Avisos:</strong> lembra que você já viu o aviso de cookies e controla quantas vezes o aviso de plano aparece.</li>
         </ul>
         <p><strong>Marketing (opcional):</strong> se você clicar em “Aceitar” no aviso de cookies, usamos o pixel da Meta (Facebook e Instagram) apenas nas páginas de divulgação do VEIO (página inicial, entrar e criar conta), para saber quantas visitas e cadastros vieram dos nossos anúncios. Ele nunca roda dentro do sistema nem nos links de orçamento enviados aos seus clientes. Se clicar em “Só essenciais”, o pixel não é carregado. A Meta trata esses dados conforme a política de privacidade dela.</p>
+        <p><strong>Contagem de visitas:</strong> somamos quantas vezes as páginas de divulgação são abertas por dia e quantas dessas visitas vieram do Instagram ou do Facebook. É só um número: não usa cookies, não guarda seu endereço IP e não identifica você.</p>
         <p><strong>Assinaturas:</strong> quando alguém assina um plano pago, informamos à Meta que houve uma compra (plano e valor), junto com o e-mail em formato codificado (hash SHA-256, que não pode ser lido de volta), para medir quais anúncios trouxeram assinantes. Nenhum outro dado da sua conta ou dos seus orçamentos é enviado.</p>
         <p><button className="link" onClick={reabrirEscolhaCookies}>Mudar minha escolha de cookies</button></p>
         <p>Na página de pagamento, a Stripe usa os próprios cookies para segurança e prevenção de fraude.</p>
