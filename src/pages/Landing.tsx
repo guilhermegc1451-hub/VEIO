@@ -33,9 +33,9 @@ const RECURSOS = [
 ];
 
 const TELAS = [
-  { img: 'editor', alt: 'Tela de novo orçamento com medidas e total', titulo: 'Você digita a medida', texto: 'A área, o preço e o total saem na hora, peça por peça.' },
-  { img: 'cliente', alt: 'Link do orçamento aberto no celular do cliente, com botão para aprovar', titulo: 'O cliente aprova no celular', texto: 'Ele abre o link, confere os itens e assina com o dedo ou pede para negociar.' },
-  { img: 'acompanhar', alt: 'Tela Acompanhamento com quem não respondeu', titulo: 'Você sabe quem chamar', texto: 'Quem não respondeu e quem falta pagar, com a mensagem pronta.' },
+  { img: 'editor-marmoraria', alt: 'Tela de novo orçamento com a medida, o preço e o total de uma bancada', titulo: 'Você digita a medida', texto: 'A área, o preço e o total saem na hora, peça por peça.' },
+  { img: 'cliente-marmoraria', alt: 'Link do orçamento aberto no celular do cliente, com botão para aprovar', titulo: 'O cliente aprova no celular', texto: 'Ele abre o link, confere os itens e assina com o dedo ou pede para negociar.' },
+  { img: 'acompanhar-marmoraria', alt: 'Tela Acompanhamento com quem não respondeu', titulo: 'Você sabe quem chamar', texto: 'Quem não respondeu e quem falta pagar, com a mensagem pronta.' },
 ];
 
 const PERGUNTAS = [
@@ -101,6 +101,7 @@ export function Landing() {
         <div className="lp-capa-fundo" aria-hidden="true"><Veios /><Veios variante={2} /></div>
         <section className="lp-hero">
           <div className="lp-hero-texto">
+            <p className="lp-para">Para marmorarias, vidraçarias e quem vende por medida</p>
             <h1>Orçamento pronto antes do cliente esfriar.</h1>
             <p className="lp-sub">Você mede, o VEIO calcula, gera o PDF com a sua logo e manda um link para o cliente aprovar pelo celular.</p>
             <div className="lp-cta" ref={ctaTopo}>

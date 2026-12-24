@@ -307,3 +307,5 @@ html:has(.lp) { scroll-behavior: smooth; scroll-padding-top: 76px; }
 .lp-plano-destaque .lp-depois { color: rgba(244, 242, 236, 0.86); }
 .lp-ou { margin-top: 14px; color: rgba(243, 242, 238, 0.72); } .lp-ou a { display: inline-flex; align-items: center; min-height: 44px; color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 480px) { .lp-ou { text-align: center; } }
+.lp-para { margin: 0 0 14px; font-weight: 600; font-size: 0.95rem; line-height: 1.4; color: #d8c59f; }
+@media (min-width: 900px) { .lp-para { font-size: 1.05rem; margin-bottom: 18px; } }
