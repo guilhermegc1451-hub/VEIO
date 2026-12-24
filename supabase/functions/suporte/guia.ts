@@ -7,7 +7,7 @@ export const TELAS = ['novo', 'orcamentos', 'clientes', 'catalogo', 'servicos', 
 export interface Conta { plano?: string; dias_teste?: number | null; logo?: boolean; pix?: boolean; materiais?: number; servicos?: number; orcamentos?: number; enviados?: number }
 
 const GUIA = `
-MENU: no celular fica embaixo (Início, Orçamentos, Clientes, Catálogo, Ajustes). No computador fica à esquerda, com Acompanhamento e "Enviar sugestão" também.
+MENU: no celular, embaixo ficam Clientes, Início e Orçamentos; o resto (Catálogo, Acompanhamento, Ajustes, ajuda) abre no botão "Menu". No computador fica à esquerda, com Acompanhamento e "Enviar sugestão" também.
 
 CATÁLOGO [catalogo]: a lista do que a pessoa vende, com o preço dela.
 1. Abra Catálogo e toque em "Adicionar" (na primeira vez, o botão é "Cadastrar" e fica no meio da tela). 2. Coloque o nome, em "Vende por" escolha m², metro ou unidade, e o preço. 3. Salve.

@@ -5,7 +5,7 @@ import type { ItemMenu } from './Lateral';
 import { Veios } from './Veios';
 import { IcMais, IcX } from './Icones';
 
-/** Menu do celular: abre pela barra de cima e ocupa a tela. Não há barra fixa embaixo. */
+/** Menu do celular: guarda o que não está na barra de baixo e ocupa a tela. */
 export function MenuCelular({ menu, telaAtual, empresa, plano, podeCriar, respostas, fechar, ajuda, sugerir }: {
   menu: ItemMenu[]; telaAtual: string; empresa: string; plano: string; podeCriar: boolean; respostas: number; fechar: () => void; ajuda: () => void; sugerir: () => void;
 }) {
