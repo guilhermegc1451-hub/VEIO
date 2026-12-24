@@ -18,6 +18,7 @@ export function Privacidade() {
         <ul>
           <li><strong>Sua conta:</strong> e-mail, senha (guardada criptografada, nunca em texto) nome e ramo da empresa e o WhatsApp, se você informar.</li>
           <li><strong>O que você cadastra:</strong> materiais, serviços, orçamentos, clientes, pagamentos, fotos da obra e a logo.</li>
+          <li><strong>Orçamento montado antes da conta:</strong> fica só no seu aparelho por até 7 dias. Se você criar a conta, ele vai junto para entrar nela.</li>
           <li><strong>Assinatura:</strong> plano e identificação do cliente na Stripe. Os dados do cartão ficam só na Stripe; o VEIO não vê nem guarda.</li>
         </ul>
         <p>Os dados dos clientes da empresa pertencem à empresa. O VEIO só guarda e mostra essas informações para quem tem acesso à conta, e para o cliente final apenas o orçamento do link enviado a ele.</p>

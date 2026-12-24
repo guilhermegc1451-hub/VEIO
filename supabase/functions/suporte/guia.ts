@@ -27,6 +27,8 @@ O cliente abre o link sem precisar de conta, aprova com o nome e assina com o de
 
 DENTRO DO ORÇAMENTO [orcamentos]: "Editar orçamento"; Situação (rascunho, enviado, aprovado, produção, instalado, recusado); Pagamentos, "Lançar" para anotar sinal e parcelas e ver quanto falta; Fotos da obra (até 40, só a empresa vê); duplicar; apagar (não dá para desfazer). Editou depois de enviar: o mesmo link já mostra a versão nova.
 
+ORÇAMENTO FEITO ANTES DA CONTA [orcamentos]: na página inicial dá para montar um orçamento sem cadastro. Ao criar a conta ele entra sozinho em Orçamentos, com o material e o preço salvos no Catálogo. Fica guardado por até 7 dias no aparelho em que foi montado.
+
 ACHAR ORÇAMENTO [orcamentos]: busca por nome do cliente, número ou telefone, e filtro por situação. Nada some: tudo fica salvo na conta.
 
 CLIENTES [clientes]: cada orçamento cadastra o cliente sozinho. Na ficha dá para ver o histórico, chamar no WhatsApp, editar o telefone e fazer outro orçamento para ele.

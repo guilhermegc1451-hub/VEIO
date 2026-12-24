@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState, type MouseEvent, type ReactNode } from 'react';
-import { urlLogo } from '../lib/supabase';
+import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { supabase, urlLogo } from '../lib/supabase';
 import { irPara, lerTela, useRota } from '../lib/rota';
 import { DadosProvider, iniciais, planoAtivo, useDados } from '../lib/dados';
 import { LANCAMENTO, LIMITE_GRATIS, PRECO, cartaoMostrado, emLancamento, reais, cartaoNaVez, mesAtual, situacao } from '../lib/planos';
@@ -18,6 +18,8 @@ import { Lateral, useComputador, type ItemMenu } from '../components/Lateral';
 import { CartaoAssinar } from '../components/CartaoAssinar';
 import { FolhaSugestao } from '../components/Sugestao';
 import { FolhaSuporte } from '../components/Suporte';
+import { apagarRascunho, guardarRascunho, importarRascunho, lerRascunho, limpar, totalRascunho } from '../lib/rascunho';
+import { useAviso } from '../components/UI';
 import { useSuporteNovas } from '../lib/suporte';
 import { Sugestoes } from './Sugestoes';
 import { Acompanhamento } from './Acompanhamento';
@@ -55,7 +57,41 @@ function BotaoTema() {
 function Painel() {
   const caminho = useRota();
   const tela = lerTela(caminho);
-  const { empresa, carregando, erro, recarregar, usoMes } = useDados();
+  const { empresa, pedras, servicos, carregando, erro, recarregar, usoMes } = useDados();
+  const avisar = useAviso();
+  // Traz o orçamento que a pessoa montou antes de criar a conta (deste aparelho ou guardado no cadastro).
+  const [trazendo, setTrazendo] = useState(false);
+  const conferido = useRef(false);
+  useEffect(() => {
+    if (carregando || erro || !empresa || conferido.current) return;
+    conferido.current = true;
+    (async () => {
+      const { data } = await supabase.auth.getSession();
+      const meta = data.session?.user.user_metadata ?? {};
+      const local = lerRascunho();
+      const r = local && totalRascunho(local) > 0 ? local : limpar(meta.orcamento);
+      const feito = !!r && meta.orcamento_ok === r.id;
+      if (r && !feito && totalRascunho(r) > 0 && planoAtivo(empresa)) {
+        setTrazendo(true);
+        apagarRascunho(); // antes de salvar, para duas abas não criarem dois
+        try {
+          const id = await importarRascunho(r, empresa, pedras, servicos);
+          await supabase.auth.updateUser({ data: { orcamento: null, orcamento_ok: r.id } });
+          await recarregar();
+          cartaoMostrado(); // o convite para assinar espera: a pessoa ainda vai mandar o primeiro orçamento
+          irPara(`/orcamentos/${id}`, true);
+          avisar('Seu orçamento está pronto. Agora é só mandar.');
+        } catch {
+          guardarRascunho(r);
+          avisar('Não deu para trazer seu orçamento agora. Atualize a página para tentar de novo.', true);
+        }
+        setTrazendo(false);
+      } else {
+        if (local) apagarRascunho();
+        if (meta.orcamento) await supabase.auth.updateUser({ data: { orcamento: null } });
+      }
+    })();
+  }, [carregando, erro, empresa, pedras, servicos, recarregar, avisar]);
   const sit = situacao(empresa);
   const ativo = planoAtivo(empresa);
   const [cartao, setCartao] = useState<null | 'lembrete' | 'limite'>(null);
@@ -104,7 +140,7 @@ function Painel() {
   useEffect(() => { if (caminho === '/') irPara('/inicio', true); }, [caminho]);
 
   let pagina: ReactNode;
-  if (carregando) pagina = <div className="lista">{[0, 1, 2].map((i) => <div key={i} className="esqueleto" />)}</div>;
+  if (carregando || trazendo) pagina = <div className="lista">{[0, 1, 2].map((i) => <div key={i} className="esqueleto" />)}</div>;
   else if (erro || !empresa) pagina = (
     <div className="vazio">
       <h3>Não foi possível carregar</h3>

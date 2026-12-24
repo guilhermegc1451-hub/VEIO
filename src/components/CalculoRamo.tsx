@@ -1,5 +1,6 @@
 import { useId, useRef, useState } from 'react';
 import { lerDinheiro, lerNumero } from '../lib/formato';
+import { guardarRascunho, novoId } from '../lib/rascunho';
 import { RAMOS, guardarRamo, medidaPeca, vocab, type Ramo } from '../lib/ramos';
 
 const n2 = (v: number) => v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -75,7 +76,7 @@ export function CalculoRamo({ aoCriar }: { aoCriar: () => void }) {
               </>
             ) : <span className="lp-conta-falta">Preencha as medidas e o preço para ver o total.</span>}
           </output>
-          <a href="/criar" className="btn lp-btn-claro lp-btn-g" onClick={(e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); guardarRamo(ramo); aoCriar(); }}>Fazer meu primeiro orçamento</a>
+          <a href="/comecar" className="btn lp-btn-claro lp-btn-g" onClick={(e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); guardarRamo(ramo); if (ok && (mexeuMedida.current || preco !== PRECO_EXEMPLO)) guardarRascunho({ id: novoId(), em: Date.now(), ramo, cliente: '', extras: [], pecas: [{ peca: vc.pecas[0], mat: '', un: 'm2', comp, larg, qtd: '1', preco }] }); aoCriar(); }}>Continuar este orçamento</a>
         </div>
       </div>
       <p className="lp-ramos-nota">Os números são só um exemplo. No VEIO, seu preço fica salvo e dá para cobrar também por metro ou por unidade.</p>

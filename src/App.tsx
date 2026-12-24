@@ -15,6 +15,7 @@ import { AvisoCookies } from './components/AvisoCookies';
 const baixarAuth = () => import('./pages/Auth');
 const baixarPainel = () => import('./pages/Painel');
 const Auth = lazy(() => baixarAuth().then((m) => ({ default: m.Auth })));
+const Comecar = lazy(() => import('./pages/Comecar').then((m) => ({ default: m.Comecar })));
 const AreaLogada = lazy(baixarPainel);
 const Publico = lazy(() => import('./pages/Publico').then((m) => ({ default: m.Publico })));
 const Privacidade = lazy(() => import('./pages/Privacidade').then((m) => ({ default: m.Privacidade })));
@@ -102,6 +103,8 @@ export function App() {
       <Suspense fallback={splashFora ? <div className="carregando-tela" role="status" aria-label="Carregando" /> : null}>
       {pronto && (!sessao && !recuperacao && !avisoLink && caminho === '/' && ondeEstou() !== 'instalado' ? (
         <Landing />
+      ) : !sessao && !recuperacao && !avisoLink && caminho === '/comecar' ? (
+        <Comecar />
       ) : !sessao || recuperacao ? (
         <Auth key={caminho === '/criar' ? 'criar' : 'entrar'} inicial={caminho === '/criar' ? 'criar' : 'entrar'} recuperacao={recuperacao} aviso={avisoLink} aoTrocarSenha={() => setTimeout(() => setRecuperacao(false), 1200)} />
       ) : (

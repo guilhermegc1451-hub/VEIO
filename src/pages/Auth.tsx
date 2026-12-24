@@ -5,7 +5,9 @@ import { irPara } from '../lib/rota';
 import { pixelCadastro } from '../lib/pixel';
 import { RAMOS, ramoEscolhido, type Ramo } from '../lib/ramos';
 import { TURNSTILE_SITEKEY, Turnstile, type TurnstileRef } from '../components/Turnstile';
-import { avaliarSenha, emailValido, soDigitos, telefoneValido } from '../lib/formato';
+import { apagarRascunho, lerRascunho, totalRascunho } from '../lib/rascunho';
+import { ondeEstou } from '../lib/instalar';
+import { avaliarSenha, moeda, emailValido, soDigitos, telefoneValido } from '../lib/formato';
 import { Botao, Campo, CampoSenha } from '../components/UI';
 import { IcAlerta, IcEmail, IcOk } from '../components/Icones';
 import { Veios } from '../components/Veios';
@@ -20,6 +22,10 @@ export function Auth({ recuperacao, aoTrocarSenha, aviso = '', inicial = 'entrar
   const [empresa, setEmpresa] = useState('');
   const [zap, setZap] = useState('');
   const [ramo, setRamo] = useState<Ramo | ''>(ramoEscolhido);
+  // Orçamento montado antes do cadastro: vai junto com a conta, para não se perder se o e-mail abrir em outro navegador.
+  const [guardado] = useState(() => { const r = lerRascunho(); return r && totalRascunho(r) > 0 ? r : null; });
+  // O Google recusa entrada pelo navegador de dentro do Instagram e do Facebook, de onde vêm os anúncios.
+  const [naRede] = useState(() => ondeEstou().startsWith('rede-'));
   const [captcha, setCaptcha] = useState<string | null>(null);
   const [carregandoGoogle, setCarregandoGoogle] = useState(false);
   async function entrarGoogle() {
@@ -58,7 +64,7 @@ export function Auth({ recuperacao, aoTrocarSenha, aviso = '', inicial = 'entrar
     if (modo === 'entrar' && !senha) er.senha = 'Digite sua senha.';
     if (modo === 'criar' || modo === 'nova-senha') {
       if (!avaliarSenha(senha).valida) er.senha = 'A senha precisa de 8 caracteres, com letra e número.';
-      if (senha !== senha2) er.senha2 = 'As senhas não são iguais.';
+      if (modo === 'nova-senha' && senha !== senha2) er.senha2 = 'As senhas não são iguais.';
     }
     if (modo === 'criar' && empresa.trim().length < 2) er.empresa = 'Digite o nome da empresa.';
     if (modo === 'criar' && !ramo) er.ramo = 'Escolha o ramo da empresa.';
@@ -81,14 +87,15 @@ export function Auth({ recuperacao, aoTrocarSenha, aviso = '', inicial = 'entrar
           throw error;
         }
       } else if (modo === 'criar') {
+        const levar = guardado && JSON.stringify(guardado).length <= 3000 ? { orcamento: guardado } : {};
         const { data, error } = await supabase.auth.signUp({
           email: email.trim(),
           password: senha,
-          options: { data: { empresa: empresa.trim().slice(0, 120), ramo, ...(soDigitos(zap) ? { telefone: soDigitos(zap) } : {}) }, emailRedirectTo: location.origin, captchaToken },
+          options: { data: { empresa: empresa.trim().slice(0, 120), ramo, ...(soDigitos(zap) ? { telefone: soDigitos(zap) } : {}), ...levar }, emailRedirectTo: location.origin, captchaToken },
         });
         if (error) throw error;
         pixelCadastro();
-        if (!data.session) trocar('confira-email');
+        if (!data.session) { if ('orcamento' in levar) apagarRascunho(); trocar('confira-email'); }
       } else if (modo === 'esqueci') {
         const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: location.origin, captchaToken });
         if (error) throw error;
@@ -138,7 +145,7 @@ export function Auth({ recuperacao, aoTrocarSenha, aviso = '', inicial = 'entrar
 
           {modo === 'confira-email' ? (
             <div className="pilha">
-              <div className="alerta alerta-ok"><IcEmail /><span>Enviamos um link de confirmação para <strong>{email}</strong>. Abra o e-mail e toque no link para ativar sua conta.</span></div>
+              <div className="alerta alerta-ok"><IcEmail /><span>Enviamos um link de confirmação para <strong>{email}</strong>. Abra o e-mail e toque no link para ativar sua conta.{guardado ? ' Seu orçamento vai estar lá, pronto para mandar.' : ''}</span></div>
               <button className="btn btn-secundario btn-bloco" onClick={() => trocar('entrar')}>Voltar para entrar</button>
             </div>
           ) : (
@@ -150,6 +157,9 @@ export function Auth({ recuperacao, aoTrocarSenha, aviso = '', inicial = 'entrar
                 </div>
               )}
 
+              {modo === 'criar' && guardado && (
+                <div className="auth-guardado" role="status"><IcOk /><span><strong>Orçamento de {moeda(totalRascunho(guardado))} guardado</strong>Crie a conta grátis para baixar o PDF e mandar ao cliente.</span></div>
+              )}
               <form className="pilha" onSubmit={enviar} noValidate>
                 {modo === 'criar' && (
                   <>
@@ -178,7 +188,7 @@ export function Auth({ recuperacao, aoTrocarSenha, aviso = '', inicial = 'entrar
                     autoComplete={modo === 'entrar' ? 'current-password' : 'new-password'}
                   />
                 )}
-                {(modo === 'criar' || modo === 'nova-senha') && (
+                {modo === 'nova-senha' && (
                   <CampoSenha rotulo="Repita a senha" valor={senha2} mudar={setSenha2} erro={erros.senha2} autoComplete="new-password" />
                 )}
 
@@ -198,10 +208,10 @@ export function Auth({ recuperacao, aoTrocarSenha, aviso = '', inicial = 'entrar
               {(modo === 'entrar' || modo === 'criar') && (
                 <>
                   <div className="ou" aria-hidden="true"><span>ou</span></div>
-                  <button type="button" className="btn btn-google btn-bloco" disabled={carregandoGoogle} onClick={entrarGoogle}>
+                  {naRede ? <p className="rodape-auth">Para entrar com o Google, toque nos três pontinhos e abra esta página no navegador do celular. Pelo e-mail funciona aqui mesmo.</p> : <button type="button" className="btn btn-google btn-bloco" disabled={carregandoGoogle} onClick={entrarGoogle}>
                     <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
                     <span>{carregandoGoogle ? 'Abrindo o Google…' : 'Continuar com Google'}</span>
-                  </button>
+                  </button>}
                 </>
               )}
               {modo === 'entrar' && <button className="link" style={{ justifySelf: 'center' }} onClick={() => trocar('esqueci')}>Esqueci minha senha</button>}

@@ -7,6 +7,7 @@ import { LinksLegais, WHATS_VEIO } from './Legal';
 import { IcCheckCirc, IcDinheiro, IcEnviar, IcLink, IcOk, IcClientes } from '../components/Icones';
 import { Veios } from '../components/Veios';
 import '../landing.css';
+import '../comecar.css';
 
 const ir = (caminho: string) => (e: MouseEvent) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); irPara(caminho); };
 
@@ -31,7 +32,15 @@ const RECURSOS = [
   { Icone: IcClientes, titulo: 'Lembretes para não perder venda', texto: 'O VEIO mostra quem não respondeu e quem falta pagar, com a mensagem pronta para o WhatsApp.' },
 ];
 
+const TELAS = [
+  { img: 'editor', alt: 'Tela de novo orçamento com medidas e total', titulo: 'Você digita a medida', texto: 'A área, o preço e o total saem na hora, peça por peça.' },
+  { img: 'cliente', alt: 'Link do orçamento aberto no celular do cliente, com botão para aprovar', titulo: 'O cliente aprova no celular', texto: 'Ele abre o link, confere os itens e assina com o dedo ou pede para negociar.' },
+  { img: 'acompanhar', alt: 'Tela Acompanhamento com quem não respondeu', titulo: 'Você sabe quem chamar', texto: 'Quem não respondeu e quem falta pagar, com a mensagem pronta.' },
+];
+
 const PERGUNTAS = [
+  { p: 'Preciso criar conta para fazer um orçamento?', r: 'Para montar, não. Você coloca as medidas e o preço e vê o total na hora. A conta grátis só é pedida para salvar, baixar o PDF e mandar o link ao cliente.' },
+  { p: 'Por que não usar um app grátis de orçamento?', r: 'Se você cobra um valor fechado por serviço, um app simples pode resolver. O VEIO é para quem cobra pela medida: ele calcula o m² ou o metro de cada peça com o seu preço, manda um link para o cliente aprovar e mostra quem ficou sem responder.' },
   { p: 'O VEIO é um aplicativo?', r: 'Sim. Você instala pelo próprio site, sem passar pela loja, e ele abre pelo ícone, em tela cheia. Se preferir, use direto no navegador do celular ou do computador. A conta é a mesma. É preciso ter internet.' },
   { p: 'Preciso de cartão para testar?', r: `Não. Você cria a conta e usa tudo liberado por 14 dias. Depois, se não assinar, continua no plano Grátis com ${LIMITE_GRATIS} orçamentos por mês.` },
   { p: 'Posso cancelar o Mensal quando quiser?', r: 'Pode. O cancelamento é feito por você mesmo, sem multa. Seus orçamentos continuam salvos.' },
@@ -83,7 +92,7 @@ export function Landing() {
         </nav>
         <div className="lp-acoes">
           <a href="/entrar" onClick={ir('/entrar')} className="lp-entrar">Entrar</a>
-          <a href="/criar" onClick={ir('/criar')} className="btn btn-primario lp-btn-p">Começar grátis</a>
+          <a href="/comecar" onClick={ir('/comecar')} className="btn btn-primario lp-btn-p">Fazer orçamento</a>
         </div>
       </header>
 
@@ -95,10 +104,10 @@ export function Landing() {
             <h1>Orçamento pronto antes do cliente esfriar.</h1>
             <p className="lp-sub">Você mede, o VEIO calcula, gera o PDF com a sua logo e manda um link para o cliente aprovar pelo celular.</p>
             <div className="lp-cta" ref={ctaTopo}>
-              <a href="/criar" onClick={ir('/criar')} className="btn lp-btn-claro lp-btn-g">Testar grátis por 14 dias</a>
-              <a href="#conta" className="btn lp-btn-vidro lp-btn-g">Fazer uma conta agora</a>
+              <a href="/comecar" onClick={ir('/comecar')} className="btn lp-btn-claro lp-btn-g">Fazer um orçamento agora</a>
+              <a href="/criar" onClick={ir('/criar')} className="btn lp-btn-vidro lp-btn-g">Criar conta grátis</a>
             </div>
-            <p className="lp-nota">Sem cartão de crédito. <a className="lp-instalar" href="/instalar" onClick={ir('/instalar')}>Instala no celular como aplicativo</a>.</p>
+            <p className="lp-nota">Monte sem cadastro. Para mandar, crie a conta: 14 dias com tudo liberado, sem cartão. <a className="lp-instalar" href="/instalar" onClick={ir('/instalar')}>Instala no celular como aplicativo</a>.</p>
           </div>
 
           <div className="lp-palco" aria-hidden="true">
@@ -133,7 +142,7 @@ export function Landing() {
         </div>
 
         <section className="lp-sec lp-primeira" ref={conta}>
-          <CalculoRamo aoCriar={() => irPara('/criar')} />
+          <CalculoRamo aoCriar={() => irPara('/comecar')} />
         </section>
 
         <section className="lp-sec lp-fala" aria-label="Quem usa o VEIO">
@@ -172,8 +181,8 @@ export function Landing() {
         <section className="lp-sec" id="como-funciona">
           <h2>Como funciona</h2>
           <ol className="lp-passos">
-            <li><h3>Cadastre seus materiais</h3><p>Nome, tipo e preço por m², por metro ou por unidade. Uma vez só.</p></li>
-            <li><h3>Monte o orçamento</h3><p>Escolha o cliente, adicione as peças com as medidas e os serviços. O total aparece na hora.</p></li>
+            <li><h3>Coloque a medida e o seu preço</h3><p>Por m², por metro ou por unidade. O total aparece na hora, e você nem precisa ter conta para montar.</p></li>
+            <li><h3>Crie a conta grátis</h3><p>O orçamento que você montou já entra nela, com o material e o preço salvos para os próximos.</p></li>
             <li><h3>Mande pelo WhatsApp</h3><p>Envie o link ou o PDF. Quando o cliente aprovar, você vê no VEIO.</p></li>
           </ol>
         </section>
@@ -223,6 +232,19 @@ export function Landing() {
             </div>
             <span className="lp-folha-tag">Exemplo</span>
           </div>
+        </section>
+
+        <section className="lp-sec">
+          <h2>Por dentro do VEIO</h2>
+          <div className="lp-telas">
+            {TELAS.map((t) => (
+              <figure className="lp-tela" key={t.img}>
+                <div className="lp-tela-img"><img src={`/telas/${t.img}.webp`} width={585} height={1266} alt={t.alt} loading="lazy" decoding="async" /></div>
+                <figcaption><strong>{t.titulo}</strong><span>{t.texto}</span></figcaption>
+              </figure>
+            ))}
+          </div>
+          <p className="lp-ramos-nota">Telas reais do VEIO com dados de exemplo.</p>
         </section>
 
         <section className="lp-sec">
@@ -280,7 +302,7 @@ export function Landing() {
               <a href="/criar" onClick={ir('/criar')} className="btn btn-secundario btn-bloco">Começar o teste</a>
             </div>
           </div>
-          <p className="lp-ramos-nota">Você só escolhe o plano depois de testar, dentro do próprio VEIO.</p>
+          <p className="lp-ramos-nota">Você só escolhe o plano depois de testar, dentro do próprio VEIO. Parou de pagar? Seus orçamentos e clientes continuam salvos no plano Grátis.</p>
         </section>
 
         <section className="lp-sec" id="duvidas">
@@ -299,13 +321,13 @@ export function Landing() {
         <section className="lp-final" ref={final}>
           <Veios variante={2} />
           <h2>Seu próximo orçamento pode sair em minutos.</h2>
-          <a href="/criar" onClick={ir('/criar')} className="btn lp-btn-claro lp-btn-g">Testar grátis por 14 dias</a>
+          <a href="/comecar" onClick={ir('/comecar')} className="btn lp-btn-claro lp-btn-g">Fazer um orçamento agora</a>
         </section>
       </main>
 
       <div className="lp-barra" data-visivel={barra || undefined} aria-hidden={!barra}>
-        <span>14 dias grátis</span>
-        <a href="/criar" onClick={ir('/criar')} className="btn btn-primario" tabIndex={barra ? 0 : -1}>Começar grátis</a>
+        <span>Monte sem cadastro</span>
+        <a href="/comecar" onClick={ir('/comecar')} className="btn btn-primario" tabIndex={barra ? 0 : -1}>Fazer orçamento</a>
       </div>
 
       <footer className="lp-rodape">
