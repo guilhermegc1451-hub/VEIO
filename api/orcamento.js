@@ -17,6 +17,7 @@ export default async function handler(req, res) {
     const r = await fetch(`https://${host}/orcamento.html`, { signal: AbortSignal.timeout(4000) });
     if (!r.ok) throw new Error('html');
     html = await r.text();
+    if (!html.includes('id="root"')) throw new Error('html'); // só serve a página do próprio VEIO
   } catch { res.statusCode = 503; res.setHeader('Retry-After', '2'); res.setHeader('Content-Type', 'text/plain; charset=utf-8'); res.end('Não foi possível abrir agora. Atualize a página.'); return; }
 
   const url = (process.env.VITE_SUPABASE_URL || '').trim().replace(/\/(rest|auth)\/v1\/?.*$/i, '').replace(/\/+$/, ''), chave = (process.env.VITE_SUPABASE_ANON_KEY || '').trim();
