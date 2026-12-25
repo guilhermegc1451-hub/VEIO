@@ -2,8 +2,9 @@ import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNo
 import { supabase, urlLogo } from '../lib/supabase';
 import { irPara, lerTela, useRota } from '../lib/rota';
 import { DadosProvider, iniciais, planoAtivo, useDados } from '../lib/dados';
-import { LIMITE_GRATIS, mesAtual, nomeDoPlano, situacao } from '../lib/planos';
-import { IcAjuda, IcAjustes, IcCheckCirc, IcClientes, IcInicio, IcMais, IcOrcamentos, IcPedras } from '../components/Icones';
+import { LIMITE_GRATIS, mesAtual, situacao } from '../lib/planos';
+import { useTema } from '../lib/tema';
+import { IcAjuda, IcAjustes, IcCheckCirc, IcClientes, IcInicio, IcLua, IcMais, IcOrcamentos, IcPedras, IcSol } from '../components/Icones';
 import { Inicio } from './Inicio';
 import { Orcamentos } from './Orcamentos';
 import { Editor } from './Editor';
@@ -12,7 +13,6 @@ import { Clientes, ClienteDetalhe } from './Clientes';
 import { Catalogo } from './Catalogo';
 import { Ajustes } from './Ajustes';
 import { Planos } from './Planos';
-import { MenuCelular } from '../components/MenuCelular';
 import { Lateral, useComputador, type ItemMenu } from '../components/Lateral';
 import { CartaoAssinar } from '../components/CartaoAssinar';
 import { FolhaSugestao } from '../components/Sugestao';
@@ -44,8 +44,17 @@ function Link({ href, children, ...rest }: { href: string; children: ReactNode; 
   return <a href={href} onClick={clicar} {...rest}>{children}</a>;
 }
 
-// No celular, só as três telas mais usadas ficam embaixo. O resto está no Menu.
-const BAIXO = ['/clientes', '/inicio', '/orcamentos'];
+function BotaoTema() {
+  const { efetivo, alternar } = useTema();
+  return (
+    <button className="btn-icone" onClick={alternar} aria-label={efetivo === 'escuro' ? 'Usar tema claro' : 'Usar tema escuro'}>
+      {efetivo === 'escuro' ? <IcSol /> : <IcLua />}
+    </button>
+  );
+}
+
+// Barra de baixo do celular: duas telas de cada lado e o Início em destaque no meio.
+const BAIXO = ['/clientes', '/catalogo', '/inicio', '/orcamentos', '/ajustes'];
 
 function Painel() {
   const caminho = useRota();
@@ -101,7 +110,6 @@ function Painel() {
   const fecharAjuda = useCallback(() => setAjuda(false), []);
   const respostas = useSuporteNovas(ajuda);
   const computador = useComputador();
-  const [menu, setMenu] = useState(false);
   const naoPaga = !!empresa && !sit.pago && sit.tipo !== 'bloqueado';
 
   // Bateu no limite do grátis em qualquer tela: abre o card na hora.
@@ -153,7 +161,7 @@ function Painel() {
             <button className="btn-ajuda" onClick={() => setAjuda(true)} aria-label={respostas ? `Ajuda, ${respostas} ${respostas === 1 ? 'resposta nova' : 'respostas novas'}` : 'Ajuda'}>
               <IcAjuda />Ajuda{respostas > 0 && <b aria-hidden="true">{respostas}</b>}
             </button>
-            <button className="btn-menu" onClick={() => setMenu(true)} aria-haspopup="dialog">Menu</button>
+            <BotaoTema />
           </div>
         </header>
         <main className="conteudo" key={tela.nome === 'ajustes' ? 'ajustes' : caminho} data-tela={tela.nome}>
@@ -173,13 +181,12 @@ function Painel() {
       {comFab && <button className="btn btn-primario fab" onClick={() => irPara('/orcamentos/novo')}><IcMais />Novo orçamento</button>}
 
       {cartao && naoPaga && <CartaoAssinar motivo={cartao} fechar={fecharCartao} />}
-      {menu && !computador && <MenuCelular menu={MENU} telaAtual={tela.nome} empresa={empresa?.nome ?? 'VEIO'} plano={nomeDoPlano(sit)} podeCriar={ativo} respostas={respostas} fechar={() => setMenu(false)} ajuda={() => setAjuda(true)} sugerir={() => setSugestao(true)} />}
       {ajuda && empresa && <FolhaSuporte fechar={fecharAjuda} />}
       {sugestao && empresa && <FolhaSugestao fechar={fecharSugestao} />}
 
       <nav className="nav-baixo" aria-label="Menu">
         {BAIXO.map((h) => MENU.find((m) => m.href === h)!).map((m) => (
-          <Link key={m.href} href={m.href} aria-current={m.telas.includes(tela.nome) ? 'page' : undefined}><m.Icone />{m.rotulo}</Link>
+          <Link key={m.href} href={m.href} className={m.href === '/inicio' ? 'meio' : undefined} aria-current={m.telas.includes(tela.nome) ? 'page' : undefined}><span className="nb-ic"><m.Icone /></span>{m.rotulo}</Link>
         ))}
       </nav>
     </div>
