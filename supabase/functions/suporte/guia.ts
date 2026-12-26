@@ -13,6 +13,10 @@ CATÁLOGO [catalogo]: a lista do que a pessoa vende, com o preço dela.
 1. Abra Catálogo e toque em "Adicionar" (na primeira vez, o botão é "Cadastrar" e fica no meio da tela). 2. Coloque o nome, em "Vende por" escolha m², metro ou unidade, e o preço. 3. Salve.
 Tocar num item abre para editar o preço ou desativar.
 
+REAJUSTAR PREÇOS [catalogo]: muda vários preços de uma vez.
+1. Abra Catálogo e toque em "Reajustar preços". 2. Escolha Aumentar ou Diminuir e digite a porcentagem. 3. Confira o antes e o depois e desmarque o que não deve mudar. 4. Toque no botão de baixo. "Desfazer" fica na mesma tela por 24 horas, no mesmo aparelho.
+Orçamentos já feitos não mudam. A tela mostra os que esperam resposta e, em "Avisar cliente", uma mensagem pronta com a data até quando valem.
+
 SERVIÇOS [servicos]: instalação, frete, mão de obra, saia, rodobanca, furo de cuba, montagem.
 1. Abra Catálogo e toque na aba "Serviços e acabamentos". 2. Toque numa das "Sugestões rápidas" ou em "Novo" (na primeira vez, "Criar serviço"). 3. Escolha se cobra por unidade, metro ou m² e coloque o preço. Depois é só usar "Adicionar serviço" no orçamento, e o valor soma no total.
 

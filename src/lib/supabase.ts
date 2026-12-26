@@ -88,6 +88,8 @@ export function mensagemErro(e: unknown): string {
     [/LINK_CURTO/, 'Use pelo menos 3 letras ou números.'],
     [/LINK_MUITAS_TROCAS/, 'Você já trocou o link muitas vezes. Fale com o suporte.'],
     [/PLANO_EXPIRADO/, 'Esta conta está bloqueada. Fale com o suporte do VEIO.'],
+    [/PRECO_MUDOU/, 'Algum preço mudou nesse meio tempo e nada foi gravado. Confira a lista e tente de novo.'],
+    [/REAJUSTE_INVALIDO/, 'Não deu para reajustar. Confira a porcentagem e tente de novo.'],
     [/VENCIDO/, 'Este orçamento passou da validade. Fale com a empresa para atualizar.'],
     [/JA_RESPONDIDO/, 'Este orçamento já foi respondido.'],
     [/NOME_INVALIDO/, 'Digite seu nome para aprovar.'],

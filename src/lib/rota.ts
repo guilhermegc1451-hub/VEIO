@@ -29,7 +29,7 @@ export type Tela =
   | { nome: 'inicio' } | { nome: 'orcamentos' } | { nome: 'novo'; cliente?: string }
   | { nome: 'ver'; id: string } | { nome: 'editar'; id: string }
   | { nome: 'clientes' } | { nome: 'cliente'; id: string }
-  | { nome: 'catalogo'; aba: 'pedras' | 'servicos' } | { nome: 'ajustes'; secao?: SecaoAjustes } | { nome: 'planos' } | { nome: 'sugestoes' } | { nome: 'acompanhamento' };
+  | { nome: 'catalogo'; aba: 'pedras' | 'servicos' } | { nome: 'ajustes'; secao?: SecaoAjustes } | { nome: 'planos' } | { nome: 'sugestoes' } | { nome: 'acompanhamento' } | { nome: 'reajuste' };
 
 export function lerTela(caminho: string): Tela {
   const p = caminho.split('/').filter(Boolean);
@@ -41,6 +41,7 @@ export function lerTela(caminho: string): Tela {
   if (p[0] === 'orcamentos') return { nome: 'orcamentos' };
   if (p[0] === 'clientes' && p[1] && UUID.test(p[1])) return { nome: 'cliente', id: p[1] };
   if (p[0] === 'clientes') return { nome: 'clientes' };
+  if (p[0] === 'catalogo' && p[1] === 'reajuste') return { nome: 'reajuste' };
   if (p[0] === 'catalogo' || p[0] === 'pedras' || p[0] === 'materiais') return { nome: 'catalogo', aba: 'pedras' };
   if (p[0] === 'servicos') return { nome: 'catalogo', aba: 'servicos' };
   if (p[0] === 'ajustes') return { nome: 'ajustes', secao: SECOES_AJUSTES.find((s) => s === p[1]) };

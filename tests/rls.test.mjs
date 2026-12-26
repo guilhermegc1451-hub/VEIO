@@ -16,7 +16,7 @@ await db.exec(`
   grant usage on schema public, auth to anon, authenticated;
   grant execute on function auth.uid() to anon, authenticated;
 `);
-for (const f of ['001_veio_schema.sql', '002_funcoes_privadas.sql', '003_ferramentas.sql', '005_planos.sql', '006_excluir_conta.sql', '007_reembolso.sql', '008_ramos.sql', '009_sugestoes.sql', '010_acompanhamento.sql', '011_negociar.sql', '012_webhook_produtos.sql', '013_assinatura_pix.sql', '014_stripe_teste.sql', '015_negociar_obs.sql', '016_boleto_folga.sql', '017_telefone_cadastro.sql', '018_preco_lancamento.sql', '019_suporte.sql', '020_suporte_melhor.sql', '021_suporte_encerrar.sql', '022_visitas.sql', '023_link_cliente.sql'])
+for (const f of ['001_veio_schema.sql', '002_funcoes_privadas.sql', '003_ferramentas.sql', '005_planos.sql', '006_excluir_conta.sql', '007_reembolso.sql', '008_ramos.sql', '009_sugestoes.sql', '010_acompanhamento.sql', '011_negociar.sql', '012_webhook_produtos.sql', '013_assinatura_pix.sql', '014_stripe_teste.sql', '015_negociar_obs.sql', '016_boleto_folga.sql', '017_telefone_cadastro.sql', '018_preco_lancamento.sql', '019_suporte.sql', '020_suporte_melhor.sql', '021_suporte_encerrar.sql', '022_visitas.sql', '023_link_cliente.sql', '024_reajuste.sql'])
   await db.exec(readFileSync(new URL('../supabase/migrations/' + f, import.meta.url), 'utf8'));
 
 const A = '11111111-1111-1111-1111-111111111111';
@@ -385,6 +385,23 @@ ok((await erroDe(() => como(A, () => db.query("select suporte_enviar('demais')")
   ok(pj?.nome === 'Marmoraria A' && Object.keys(pj).sort().join() === 'cidade,logo_path,nome,telefone', 'Página ligada mostra só nome, cidade, WhatsApp e logo');
   for (let i = 0; i < 7; i++) await mudar(A, idA, `nome-${i}-x`);
   ok((await erroDe(() => mudar(A, idA, 'mais-um'))).includes('LINK_MUITAS_TROCAS') && (await mudar(A, idA, 'marmoraria-a')).rows[0].l === 'marmoraria-a', 'Limite de nomes por empresa, e dá para voltar a um antigo');
+}
+
+// ===== 024: reajuste =====
+{
+  const p2 = (await como(A, () => db.query(`insert into pedras (empresa_id, nome, preco_m2) values ($1, 'Reajuste', 100.10) returning id`, [idA]))).rows[0].id;
+  const s2 = (await como(A, () => db.query(`insert into servicos (empresa_id, nome, unidade, preco) values ($1, 'Reajuste', 'un', 30) returning id`, [idA]))).rows[0].id;
+  const re = (u, l) => como(u, () => db.query('select reajustar_precos($1::jsonb) n', [JSON.stringify(l)]));
+  const ver = async () => (await db.query('select (select preco_m2::float from pedras where id = $1) p, (select preco::float from servicos where id = $2) s', [p2, s2])).rows[0];
+  const certo = [{ t: 'p', id: p2, de: 100.1, para: 110 }, { t: 's', id: s2, de: 30, para: 33 }];
+  const antigo = (await db.query('select total from orcamentos where id = $1', [orcId])).rows[0].total;
+  ok(await falha(() => re(null, certo)), 'Visitante não reajusta preço');
+  ok((await erroDe(() => re(B, certo))).includes('PRECO_MUDOU') && (await ver()).p === 100.1, 'B não reajusta os preços da A');
+  ok((await re(A, certo)).rows[0].n === 2 && (await ver()).p === 110 && (await ver()).s === 33, 'A reajusta material e serviço de uma vez');
+  ok((await erroDe(() => re(A, [{ t: 's', id: s2, de: 33, para: 40 }, { t: 'p', id: p2, de: 100.1, para: 120 }]))).includes('PRECO_MUDOU') && (await ver()).s === 33, 'Se um preço mudou no meio, nada é gravado');
+  ok(await falha(() => re(A, [{ t: 's', id: s2, de: 33, para: 40 }, { t: 'p', id: p2, de: 110, para: -1 }])) && (await ver()).s === 33, 'Preço negativo desfaz tudo');
+  for (const x of [[], {}, null, [{ t: 'p', id: p2, de: 110, para: null }], [{ t: 'p', id: p2, de: 110, para: 120 }, { t: 'p', id: p2, de: 110, para: 130 }]]) ok(await falha(() => re(A, x)), `Lista inválida é recusada: ${JSON.stringify(x)?.slice(0, 30)}`);
+  ok((await ver()).p === 110 && String((await db.query('select total from orcamentos where id = $1', [orcId])).rows[0].total) === String(antigo), 'Orçamento já feito não muda com o reajuste');
 }
 
 // ===== 006: excluir conta =====

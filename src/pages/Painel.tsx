@@ -11,6 +11,7 @@ import { Editor } from './Editor';
 import { Ver } from './Ver';
 import { Clientes, ClienteDetalhe } from './Clientes';
 import { Catalogo } from './Catalogo';
+import { Reajuste } from './Reajuste';
 import { Ajustes } from './Ajustes';
 import { Planos } from './Planos';
 import { Lateral, useComputador, type ItemMenu } from '../components/Lateral';
@@ -35,7 +36,7 @@ const MENU: ItemMenu[] = [
   { href: '/orcamentos', rotulo: 'Orçamentos', Icone: IcOrcamentos, telas: ['orcamentos', 'novo', 'ver', 'editar'] },
   { href: '/acompanhamento', rotulo: 'Acompanhamento', Icone: IcCheckCirc, telas: ['acompanhamento'], soLateral: true },
   { href: '/clientes', rotulo: 'Clientes', Icone: IcClientes, telas: ['clientes', 'cliente'] },
-  { href: '/catalogo', rotulo: 'Catálogo', Icone: IcPedras, telas: ['catalogo'] },
+  { href: '/catalogo', rotulo: 'Catálogo', Icone: IcPedras, telas: ['catalogo', 'reajuste'] },
   { href: '/ajustes', rotulo: 'Ajustes', Icone: IcAjustes, telas: ['ajustes'] },
 ];
 
@@ -139,6 +140,7 @@ function Painel() {
     case 'clientes': pagina = <Clientes />; break;
     case 'cliente': pagina = <ClienteDetalhe id={tela.id} />; break;
     case 'catalogo': pagina = <Catalogo aba={tela.aba} />; break;
+    case 'reajuste': pagina = <Reajuste />; break;
     case 'ajustes': pagina = <Ajustes secao={tela.secao} />; break;
     case 'planos': pagina = <Planos />; break;
     case 'sugestoes': pagina = <Sugestoes />; break;

@@ -6,6 +6,7 @@ import { iniciais, useDados } from '../lib/dados';
 import { listarAcompanhamento, mensagemAcomp, type ItemAcomp, type TipoAcomp } from '../lib/acompanhamento';
 import { Folha, Vazio, useAviso } from '../components/UI';
 import { IcCheckCirc, IcCopiar, IcEnviar, IcVoltar } from '../components/Icones';
+import '../reajuste.css';
 
 const ABAS: { id: TipoAcomp; rotulo: string; vazio: string }[] = [
   { id: 'retomar', rotulo: 'Retomar', vazio: 'Nenhum orçamento parado. Quando um cliente ficar 2 dias sem responder, ele aparece aqui.' },
@@ -85,6 +86,10 @@ export function Acompanhamento() {
 
       {aba === 'avaliar' && !empresa?.link_avaliacao && (
         <div className="faixa-plano" role="status"><span>Cadastre o link de avaliação do Google para ele ir junto na mensagem.</span><button onClick={() => irPara('/ajustes/cobranca')}>Cadastrar</button></div>
+      )}
+
+      {aba === 'retomar' && itens.length > 0 && (
+        <button className="btn btn-secundario btn-pequeno reaj-atalho" onClick={() => irPara('/catalogo/reajuste')}>Seus preços vão mudar? Avise os clientes</button>
       )}
 
       {listas === null ? <div className="lista">{[0, 1, 2].map((i) => <div key={i} className="esqueleto" />)}</div>
